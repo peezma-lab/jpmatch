@@ -45,7 +45,7 @@
       max-width: 520px;
       height: 100dvh;
       margin: 0 auto;
-      padding: max(12px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom)) 16px;
+      padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)) 14px;
       display: flex;
       flex-direction: column;
     }
@@ -54,14 +54,14 @@
     .topbar {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       height: 40px;
       flex-shrink: 0;
     }
 
     .icon-btn {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
       border-radius: 10px;
       border: 1.5px solid var(--card-border);
       background: var(--bg-dark);
@@ -69,7 +69,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 17px;
+      font-size: 16px;
       cursor: pointer;
       flex-shrink: 0;
     }
@@ -108,12 +108,12 @@
     .timer-pill {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       font-variant-numeric: tabular-nums;
       font-weight: 700;
       font-size: 16px;
       color: var(--text);
-      min-width: 72px;
+      min-width: 66px;
       justify-content: flex-end;
       flex-shrink: 0;
     }
@@ -132,7 +132,7 @@
 
     /* 標題與狀態列 */
     .header-info {
-      padding: 10px 2px 10px 2px;
+      padding: 8px 2px 10px 2px;
       flex-shrink: 0;
     }
     .game-title {
@@ -158,13 +158,13 @@
     }
     .streak-badge.hot { color: #FFD166; }
 
-    /* 配對盤面：5列2欄 */
+    /* 配對盤面：5列2欄（字體放大＋依長度自動微調） */
     .board {
       flex: 1;
       display: grid;
       grid-template-columns: 1fr 1fr;
       grid-template-rows: repeat(5, 1fr);
-      gap: 12px;
+      gap: 10px;
       min-height: 0;
       padding-bottom: 4px;
     }
@@ -179,14 +179,21 @@
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 6px 10px;
-      font-size: clamp(16px, 4.3vw, 20px);
-      font-weight: 600;
-      line-height: 1.25;
+      padding: 4px 8px;
+      font-size: clamp(22px, 6.2vw, 27px);
+      font-weight: 700;
+      line-height: 1.2;
       cursor: pointer;
       position: relative;
       word-break: keep-all;
       overflow-wrap: anywhere;
+    }
+    .tile.txt-md {
+      font-size: clamp(18px, 5vw, 22px);
+    }
+    .tile.txt-sm {
+      font-size: clamp(14.5px, 4vw, 17px);
+      font-weight: 600;
     }
     .tile:active:not(.matched) {
       transform: translateY(2px);
@@ -194,7 +201,7 @@
     }
     .tile ruby { ruby-align: center; }
     .tile rt {
-      font-size: 0.56em;
+      font-size: 0.52em;
       color: var(--text-sub);
       font-weight: 500;
     }
@@ -383,6 +390,14 @@
       background: var(--bg-dark);
       border: 1px solid var(--card-border);
     }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 4px 0;
+    }
   </style>
 </head>
 <body>
@@ -390,6 +405,7 @@
     <!-- 頂部列 -->
     <div class="topbar">
       <button class="icon-btn" id="btnSettings" title="設定與字庫">⚙️</button>
+      <button class="icon-btn" id="btnMute" title="音效開關">🔊</button>
       <div class="progress-wrap">
         <div class="progress-fill" id="progressFill"></div>
         <div class="progress-label" id="progressLabel">準備開始</div>
@@ -478,8 +494,20 @@
       <div class="card-box">
         <h3>☁️ 雲端字庫連結（自動同步 Streamlit 複習字庫）</h3>
         <div class="hint-text">填入您的 <b>GitHub Gist ID</b>（或貼上 Gist 網頁網址／JSON 網址皆可）：</div>
-        <input type="text" id="remoteInput" placeholder="例如：a1b2c3d4e5f6... 或 https://gist.github.com/..." />
+        <input type="text" id="remoteInput" placeholder="例如：baef9224f347633093f4a4b32a96cf12" />
         <button class="primary-btn" id="btnSaveRemote" style="font-size:14px; padding:11px; margin-top:10px;">儲存並立即同步</button>
+      </div>
+
+      <div class="card-box">
+        <h3>🔊 遊戲音效（免下載、零流量）</h3>
+        <div class="switch-row">
+          <span>按鈕點擊與配對音效</span>
+          <input type="checkbox" id="chkSfx" checked style="width:20px; height:20px; accent-color:var(--accent);" />
+        </div>
+        <div class="switch-row" style="margin-top:6px;">
+          <span>隨時間／進度加快的背景節拍音</span>
+          <input type="checkbox" id="chkBgPulse" checked style="width:20px; height:20px; accent-color:var(--accent);" />
+        </div>
       </div>
 
       <div class="card-box">
@@ -512,9 +540,9 @@
 
   <script>
     // ==========================================
-    // ★ 可直接在此預設您的 GIST_ID（填入後打開免再設定）
+    // ★ 預設雲端字庫 GIST_ID（已替您填好）
     // ==========================================
-    const DEFAULT_REMOTE_SOURCE = "baef9224f347633093f4a4b32a96cf12"; // 例如 "a1b2c3d4e5f6..."
+    const DEFAULT_REMOTE_SOURCE = "baef9224f347633093f4a4b32a96cf12";
 
     const DEFAULT_VOCAB = [
       { word: "姉", reading: "あね", meaning: "姐姐" },
@@ -552,7 +580,9 @@
       mode: "count",
       countTarget: 100,
       timeTarget: 60,
-      displayMode: "reading", // 預設：僅顯示讀音（不用漢字）
+      displayMode: "reading", // 預設：僅顯示讀音
+      sfxEnabled: true,       // 按鈕與配對音效
+      bgPulseEnabled: true,   // 隨時間變化的背景節拍音
       remoteSource: DEFAULT_REMOTE_SOURCE
     };
     let syncStateText = "本機快取";
@@ -561,6 +591,88 @@
 
     const $ = id => document.getElementById(id);
 
+    // ==========================================
+    // Web Audio API 零流量合成音效引擎
+    // ==========================================
+    let audioCtx = null;
+    let pulseToggle = false;
+
+    function getAudioCtx() {
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch {
+        return null;
+      }
+    }
+
+    function playTone(freq, duration, type = "sine", vol = 0.08, delay = 0, endFreq = null) {
+      if (!config.sfxEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) {
+          osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch {}
+    }
+
+    function sfxTap() {
+      playTone(480, 0.045, "sine", 0.06, 0, 620);
+    }
+
+    function sfxMatch(streak) {
+      // 五聲音階隨連擊微幅升調（上限 C6），清脆悅耳
+      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+      const base = scale[Math.min(scale.length - 1, Math.max(0, (streak - 1) % scale.length))];
+      playTone(base, 0.09, "triangle", 0.09, 0);
+      playTone(base * 1.25, 0.14, "sine", 0.08, 0.05);
+    }
+
+    function sfxWrong() {
+      playTone(210, 0.11, "triangle", 0.09, 0, 150);
+      playTone(155, 0.13, "triangle", 0.07, 0.07, 120);
+    }
+
+    function sfxWin() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        playTone(f, 0.18, "triangle", 0.09, i * 0.075);
+      });
+    }
+
+    function sfxBgPulse(baseFreq, urgent) {
+      if (!config.sfxEnabled || !config.bgPulseEnabled) return;
+      pulseToggle = !pulseToggle;
+      const freq = urgent ? (pulseToggle ? baseFreq : baseFreq * 1.25) : baseFreq;
+      playTone(freq, 0.055, "sine", urgent ? 0.042 : 0.028, 0, freq * 0.85);
+    }
+
+    function updateMuteIcon() {
+      $("btnMute").textContent = config.sfxEnabled ? "🔊" : "🔇";
+      $("btnMute").style.opacity = config.sfxEnabled ? "1" : "0.65";
+    }
+
+    // ==========================================
+    // 本地儲存讀寫
+    // ==========================================
     function loadStorage() {
       try {
         const v = localStorage.getItem(STORAGE_VOCAB);
@@ -579,8 +691,11 @@
         if (!["reading", "furigana", "kanji"].includes(config.displayMode)) {
           config.displayMode = "reading";
         }
+        if (typeof config.sfxEnabled !== "boolean") config.sfxEnabled = true;
+        if (typeof config.bgPulseEnabled !== "boolean") config.bgPulseEnabled = true;
         if (!config.remoteSource && DEFAULT_REMOTE_SOURCE) config.remoteSource = DEFAULT_REMOTE_SOURCE;
       } catch {}
+      updateMuteIcon();
     }
 
     function saveConfig() {
@@ -595,10 +710,10 @@
     }
 
     // ==========================================
-    // 雲端同步（自動相容 Gist ID、Gist 網頁網址與 JSON URL）
+    // 雲端同步（自動相容 Gist ID、Gist 網頁網址、#錨點與 JSON URL）
     // ==========================================
     function resolveRemoteUrl(rawSource) {
-      const src = (rawSource || "").trim();
+      const src = (rawSource || "").split("#")[0].trim();
       if (!src) return "";
       const gistPageMatch = src.match(/^https?:\/\/gist\.github\.com\/(?:[^/]+\/)?([a-f0-9]{16,})/i);
       if (gistPageMatch) {
@@ -696,6 +811,12 @@
       return item.word;
     }
 
+    function applyTextSizeClass(btn, text) {
+      const len = (text || "").length;
+      if (len >= 8) btn.classList.add("txt-sm");
+      else if (len >= 5) btn.classList.add("txt-md");
+    }
+
     function renderJapaneseHtml(item) {
       if (config.displayMode === "reading") {
         return escapeHtml(item.reading || item.word);
@@ -754,6 +875,7 @@
         b.className = "seg-btn" + (opt.value === activeVal ? " active" : "");
         b.textContent = opt.label;
         b.onclick = () => {
+          sfxTap();
           if (config.mode === "count") config.countTarget = opt.value;
           else config.timeTarget = opt.value;
           saveConfig();
@@ -830,6 +952,10 @@
         return;
       }
 
+      getAudioCtx();
+      sfxTap();
+
+      const now = performance.now();
       game = {
         mode: config.mode,
         target: currentTargetValue(),
@@ -843,7 +969,8 @@
         pageMatched: 0,
         selectedLeft: null,
         selectedRight: null,
-        startTime: performance.now(),
+        startTime: now,
+        lastPulseTime: now,
         ended: false,
         transitioning: false
       };
@@ -891,6 +1018,7 @@
         btnL.dataset.side = "L";
         btnL.dataset.id = L.id;
         btnL.innerHTML = escapeHtml(L.item.meaning);
+        applyTextSizeClass(btnL, L.item.meaning);
         btnL._pairItem = L.item;
         btnL.addEventListener("pointerdown", onTileTap, { passive: false });
 
@@ -899,6 +1027,7 @@
         btnR.dataset.side = "R";
         btnR.dataset.id = R.id;
         btnR.innerHTML = renderJapaneseHtml(R.item);
+        applyTextSizeClass(btnR, getJapaneseDisplayText(R.item));
         btnR._pairItem = R.item;
         btnR.addEventListener("pointerdown", onTileTap, { passive: false });
 
@@ -918,6 +1047,7 @@
         if (game.selectedLeft === btn) {
           btn.classList.remove("selected");
           game.selectedLeft = null;
+          sfxTap();
           return;
         }
         if (game.selectedLeft) game.selectedLeft.classList.remove("selected");
@@ -927,6 +1057,7 @@
         if (game.selectedRight === btn) {
           btn.classList.remove("selected");
           game.selectedRight = null;
+          sfxTap();
           return;
         }
         if (game.selectedRight) game.selectedRight.classList.remove("selected");
@@ -936,6 +1067,8 @@
 
       if (game.selectedLeft && game.selectedRight) {
         checkPair(game.selectedLeft, game.selectedRight);
+      } else {
+        sfxTap();
       }
     }
 
@@ -955,6 +1088,8 @@
         game.streak++;
         if (game.streak > game.maxStreak) game.maxStreak = game.streak;
 
+        sfxMatch(game.streak);
+
         btnL.classList.add("just-matched", "matched");
         btnR.classList.add("just-matched", "matched");
         updateHud();
@@ -972,6 +1107,8 @@
         }
       } else {
         game.streak = 0;
+        sfxWrong();
+
         const lItem = btnL._pairItem;
         const rItem = btnR._pairItem;
         game.mistakes.set(lItem.word, lItem);
@@ -994,21 +1131,44 @@
       cancelAnimationFrame(timerRaf);
       function tick() {
         if (!game || game.ended) return;
-        const elapsedMs = performance.now() - game.startTime;
+        const nowMs = performance.now();
+        const elapsedMs = nowMs - game.startTime;
+
+        // 隨時間／進度變化的背景節拍音效
+        let intervalMs = 1000;
+        let pulseFreq = 330;
+        let urgentPulse = false;
 
         if (game.mode === "count") {
           $("timerText").textContent = formatTimeMs(elapsedMs);
+          const pct = game.matchedTotal / game.target;
+          if (pct >= 0.8) { intervalMs = 430; pulseFreq = 490; urgentPulse = true; }
+          else if (pct >= 0.45) { intervalMs = 680; pulseFreq = 400; }
         } else {
           const remainSec = game.target - elapsedMs / 1000;
           $("timerText").textContent = formatCountdown(remainSec);
           const pct = Math.max(0, (remainSec / game.target) * 100);
           $("progressFill").style.width = `${pct}%`;
-          if (remainSec <= 10) $("timerPill").classList.add("urgent");
+          if (remainSec <= 10) {
+            $("timerPill").classList.add("urgent");
+            intervalMs = 380;
+            pulseFreq = 520;
+            urgentPulse = true;
+          } else if (remainSec <= 25) {
+            intervalMs = 620;
+            pulseFreq = 410;
+          }
           if (remainSec <= 0) {
             finishGame();
             return;
           }
         }
+
+        if (nowMs - game.lastPulseTime >= intervalMs) {
+          game.lastPulseTime = nowMs;
+          sfxBgPulse(pulseFreq, urgentPulse);
+        }
+
         timerRaf = requestAnimationFrame(tick);
       }
       timerRaf = requestAnimationFrame(tick);
@@ -1023,6 +1183,8 @@
         renderHome();
         return;
       }
+
+      sfxWin();
 
       const elapsedMs = Math.round(performance.now() - game.startTime);
       const accuracy = game.attempts > 0
@@ -1121,6 +1283,7 @@
 
     document.querySelectorAll("#modeGroup .seg-btn").forEach(btn => {
       btn.onclick = () => {
+        sfxTap();
         config.mode = btn.dataset.mode;
         saveConfig();
         renderHome();
@@ -1129,6 +1292,7 @@
 
     document.querySelectorAll("#displayModeGroup .seg-btn").forEach(btn => {
       btn.onclick = () => {
+        sfxTap();
         config.displayMode = btn.dataset.disp;
         saveConfig();
         document.querySelectorAll("#displayModeGroup .seg-btn").forEach(b => {
@@ -1137,23 +1301,50 @@
       };
     });
 
+    $("btnMute").onclick = () => {
+      config.sfxEnabled = !config.sfxEnabled;
+      saveConfig();
+      updateMuteIcon();
+      if (config.sfxEnabled) {
+        getAudioCtx();
+        sfxTap();
+      }
+    };
+
+    $("chkSfx").onchange = e => {
+      config.sfxEnabled = e.target.checked;
+      saveConfig();
+      updateMuteIcon();
+      if (config.sfxEnabled) sfxTap();
+    };
+
+    $("chkBgPulse").onchange = e => {
+      config.bgPulseEnabled = e.target.checked;
+      saveConfig();
+      if (config.bgPulseEnabled) sfxTap();
+    };
+
     $("btnStart").onclick = startGame;
     $("btnRetry").onclick = startGame;
-    $("btnBackHome").onclick = renderHome;
+    $("btnBackHome").onclick = () => { sfxTap(); renderHome(); };
     $("btnQuit").onclick = () => finishGame(true);
-    $("btnSyncNow").onclick = () => syncRemoteVocab(false);
+    $("btnSyncNow").onclick = () => { sfxTap(); syncRemoteVocab(false); };
 
     $("btnSettings").onclick = () => {
+      sfxTap();
       if (game && !game.ended) finishGame(true);
       $("remoteInput").value = config.remoteSource || "";
+      $("chkSfx").checked = config.sfxEnabled;
+      $("chkBgPulse").checked = config.bgPulseEnabled;
       document.querySelectorAll("#displayModeGroup .seg-btn").forEach(b => {
         b.classList.toggle("active", b.dataset.disp === config.displayMode);
       });
       showScreen("screenSettings");
     };
-    $("btnCloseSettings").onclick = renderHome;
+    $("btnCloseSettings").onclick = () => { sfxTap(); renderHome(); };
 
     $("btnSaveRemote").onclick = async () => {
+      sfxTap();
       config.remoteSource = $("remoteInput").value.trim();
       saveConfig();
       const ok = await syncRemoteVocab(false);
