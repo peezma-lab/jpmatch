@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>選擇配對｜極速單字挑戰</title>
+  <style>
+    :root {
+      --bg: #36451D;
+      --bg-dark: #2A3616;
+      --card: #3D4E22;
+      --card-border: #5E7339;
+      --card-shadow: #232E11;
+      --text: #F2F4EC;
+      --text-sub: #B7C49E;
+      --accent: #EA6D3A;
+      --accent-soft: rgba(234, 109, 58, 0.22);
+      --ok: #6CCB60;
+      --ng: #E85D5D;
+      --track: #4E5F2F;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Hiragino Sans", "Segoe UI", sans-serif;
+      touch-action: manipulation;
+      overflow: hidden;
+    }
+
+    .app {
+      max-width: 520px;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: max(12px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom)) 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 頂部列 */
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 40px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1.5px solid var(--card-border);
+      background: var(--bg-dark);
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .icon-btn:active { transform: scale(0.94); }
+
+    .progress-wrap {
+      flex: 1;
+      height: 18px;
+      background: var(--track);
+      border-radius: 999px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.12s linear;
+    }
+    .progress-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+
+    .timer-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text);
+      min-width: 72px;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+    .timer-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .timer-pill.urgent { color: #FF8A8A; }
+
+    /* 標題與狀態列 */
+    .header-info {
+      padding: 10px 2px 10px 2px;
+      flex-shrink: 0;
+    }
+    .game-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      margin: 0 0 6px 0;
+    }
+    .stats-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--text-sub);
+      gap: 8px;
+    }
+    .streak-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .streak-badge.hot { color: #FFD166; }
+
+    /* 配對盤面：5列2欄 */
+    .board {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: repeat(5, 1fr);
+      gap: 12px;
+      min-height: 0;
+      padding-bottom: 4px;
+    }
+
+    .tile {
+      background: var(--card);
+      border: 2px solid var(--card-border);
+      border-radius: 16px;
+      box-shadow: 0 3px 0 var(--card-shadow);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px 10px;
+      font-size: clamp(16px, 4.3vw, 20px);
+      font-weight: 600;
+      line-height: 1.25;
+      cursor: pointer;
+      position: relative;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .tile:active:not(.matched) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--card-shadow);
+    }
+    .tile ruby { ruby-align: center; }
+    .tile rt {
+      font-size: 0.56em;
+      color: var(--text-sub);
+      font-weight: 500;
+    }
+    .tile.selected {
+      border-color: var(--accent);
+      background: #4B4323;
+      box-shadow: 0 3px 0 #7E3415;
+    }
+    .tile.just-matched {
+      border-color: var(--ok);
+      background: #355829;
+      color: #DDF7D8;
+    }
+    .tile.matched {
+      opacity: 0.16;
+      border-color: transparent;
+      box-shadow: none;
+      pointer-events: none;
+    }
+    .tile.wrong {
+      border-color: var(--ng);
+      background: #5E2B2B;
+      animation: shake 0.22s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    /* 共用捲動面板 */
+    .panel {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 6px 2px 16px 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+    .hidden { display: none !important; }
+
+    .card-box {
+      background: var(--bg-dark);
+      border: 1.5px solid var(--card-border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .card-box h3 {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      color: var(--text-sub);
+      font-weight: 700;
+    }
+
+    .seg-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .seg-group.three {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .seg-btn {
+      padding: 10px 8px;
+      border-radius: 12px;
+      border: 1.5px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .seg-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: #FFD7C4;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 15px;
+      border-radius: 16px;
+      border: none;
+      background: var(--accent);
+      box-shadow: 0 4px 0 #A8461E;
+      color: #fff;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+    }
+    .primary-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #A8461E;
+    }
+    .secondary-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1.5px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 排行榜 */
+    .rank-list { display: flex; flex-direction: column; gap: 7px; }
+    .rank-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      background: var(--card);
+      border-radius: 11px;
+      font-size: 14px;
+    }
+    .rank-left { display: flex; align-items: center; gap: 9px; font-weight: 700; }
+    .rank-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--bg-dark);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+    .rank-item.top1 .rank-num { background: #E9B949; color: #2A2005; }
+    .rank-meta { font-size: 12px; color: var(--text-sub); text-align: right; }
+
+    .big-result { text-align: center; padding: 14px 10px; }
+    .big-result .num {
+      font-size: 42px;
+      font-weight: 900;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+      margin: 4px 0;
+    }
+    .pb-tag {
+      display: inline-block;
+      background: #E9B949;
+      color: #2A2005;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .mistake-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 14px;
+      gap: 10px;
+    }
+    .mistake-item:last-child { border-bottom: none; }
+
+    input[type="text"], textarea {
+      width: 100%;
+      border-radius: 10px;
+      border: 1.5px solid var(--card-border);
+      background: #232E11;
+      color: var(--text);
+      padding: 10px;
+      font-size: 13px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    textarea { min-height: 95px; font-family: monospace; resize: vertical; }
+    .hint-text { font-size: 12px; color: var(--text-sub); line-height: 1.5; margin: 6px 0; }
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--bg-dark);
+      border: 1px solid var(--card-border);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 頂部列 -->
+    <div class="topbar">
+      <button class="icon-btn" id="btnSettings" title="設定與字庫">⚙️</button>
+      <div class="progress-wrap">
+        <div class="progress-fill" id="progressFill"></div>
+        <div class="progress-label" id="progressLabel">準備開始</div>
+      </div>
+      <div class="timer-pill" id="timerPill">
+        <span class="timer-dot">⏱</span>
+        <span id="timerText">0:00.0</span>
+      </div>
+    </div>
+
+    <!-- 畫面 1：首頁 -->
+    <div class="panel" id="screenHome">
+      <div class="header-info" style="padding-bottom: 2px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h1 class="game-title" style="margin:0;">選擇配對</h1>
+          <button class="icon-btn" id="btnSyncNow" title="立即從雲端更新字庫" style="width:auto; padding:0 10px; font-size:13px;">🔄 同步字庫</button>
+        </div>
+        <div class="stats-row" style="margin-top:8px;">
+          <span id="bankCountLabel">詞庫載入中...</span>
+          <span class="sync-pill" id="syncBadge">檢查雲端中…</span>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h3>選擇遊戲模式</h3>
+        <div class="seg-group" id="modeGroup">
+          <button class="seg-btn active" data-mode="count">🏁 固定題數競速</button>
+          <button class="seg-btn" data-mode="time">⏱️ 限時衝刺挑戰</button>
+        </div>
+        <div style="height: 10px;"></div>
+        <div class="seg-group three" id="targetGroup"></div>
+      </div>
+
+      <button class="primary-btn" id="btnStart">開始挑戰</button>
+
+      <div class="card-box">
+        <h3 id="rankTitle">🏆 歷史排行榜</h3>
+        <div class="rank-list" id="homeRankList"></div>
+      </div>
+    </div>
+
+    <!-- 畫面 2：遊戲進行中 -->
+    <div id="screenPlay" class="hidden" style="flex:1; display:flex; flex-direction:column; min-height:0;">
+      <div class="header-info">
+        <h1 class="game-title">選擇配對</h1>
+        <div class="stats-row">
+          <span class="streak-badge" id="streakBadge">● 連擊次數：0</span>
+          <button class="icon-btn" id="btnQuit" style="width:auto; padding:0 10px; height:28px; font-size:12px;">結束</button>
+        </div>
+      </div>
+      <div class="board" id="board"></div>
+    </div>
+
+    <!-- 畫面 3：結算畫面 -->
+    <div class="panel hidden" id="screenResult">
+      <div class="card-box big-result">
+        <div class="pb-tag hidden" id="resPbTag">🏆 打破個人最佳紀錄！</div>
+        <div style="font-size:14px; color:var(--text-sub);" id="resSubTitle">挑戰完成</div>
+        <div class="num" id="resMainNum">--</div>
+        <div style="font-size:13px; color:var(--text-sub);" id="resDetails">--</div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <button class="primary-btn" id="btnRetry" style="font-size:16px; padding:13px;">再戰一局</button>
+        <button class="secondary-btn" id="btnBackHome">回首頁</button>
+      </div>
+
+      <div class="card-box">
+        <h3>🏆 本項目排行榜</h3>
+        <div class="rank-list" id="resRankList"></div>
+      </div>
+
+      <div class="card-box hidden" id="resMistakesBox">
+        <h3>📝 本局按錯的單字</h3>
+        <div id="resMistakesList"></div>
+      </div>
+    </div>
+
+    <!-- 畫面 4：設定與詞庫管理 -->
+    <div class="panel hidden" id="screenSettings">
+      <div class="header-info" style="padding-bottom:0; display:flex; justify-content:space-between; align-items:center;">
+        <h1 class="game-title" style="margin:0;">詞庫與設定</h1>
+        <button class="secondary-btn" id="btnCloseSettings" style="width:auto; padding:7px 14px;">返回</button>
+      </div>
+
+      <div class="card-box">
+        <h3>☁️ 雲端字庫連結（自動同步 Streamlit 複習字庫）</h3>
+        <div class="hint-text">填入您的 <b>GitHub Gist ID</b>（或貼上 Gist 網頁網址／JSON 網址皆可）：</div>
+        <input type="text" id="remoteInput" placeholder="例如：a1b2c3d4e5f6... 或 https://gist.github.com/..." />
+        <button class="primary-btn" id="btnSaveRemote" style="font-size:14px; padding:11px; margin-top:10px;">儲存並立即同步</button>
+      </div>
+
+      <div class="card-box">
+        <h3>🔤 日文卡片顯示方式</h3>
+        <div class="seg-group three" id="displayModeGroup">
+          <button class="seg-btn active" data-disp="reading">僅顯示讀音</button>
+          <button class="seg-btn" data-disp="furigana">漢字＋注音</button>
+          <button class="seg-btn" data-disp="kanji">僅顯示漢字</button>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h3>📥 手動備援匯入（離線使用）</h3>
+        <textarea id="vocabInput" placeholder="貼上 match_vocab.json 內容或「單字,讀音,中文」..."></textarea>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+          <button class="secondary-btn" id="btnSaveVocab">套用貼上內容</button>
+          <label class="secondary-btn" style="text-align:center; display:flex; align-items:center; justify-content:center; cursor:pointer;">
+            📂 選取檔案
+            <input type="file" id="fileImport" accept=".json,.txt,.csv" style="display:none;" />
+          </label>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h3>🗑️ 紀錄管理</h3>
+        <button class="secondary-btn" id="btnClearRecords" style="color:#FF9E9E;">清除所有排行榜紀錄</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // ★ 可直接在此預設您的 GIST_ID（填入後打開免再設定）
+    // ==========================================
+    const DEFAULT_REMOTE_SOURCE = "baef9224f347633093f4a4b32a96cf12"; // 例如 "a1b2c3d4e5f6..."
+
+    const DEFAULT_VOCAB = [
+      { word: "姉", reading: "あね", meaning: "姐姐" },
+      { word: "三つ", reading: "みっつ", meaning: "三個" },
+      { word: "雪", reading: "ゆき", meaning: "下雪" },
+      { word: "テニス", reading: "", meaning: "網球" },
+      { word: "秋", reading: "あき", meaning: "秋天" },
+      { word: "明日", reading: "あした", meaning: "明天" },
+      { word: "合図", reading: "あいず", meaning: "暗號" },
+      { word: "約束", reading: "やくそく", meaning: "約定" },
+      { word: "準備", reading: "じゅんび", meaning: "準備" },
+      { word: "図書館", reading: "としょかん", meaning: "圖書館" }
+    ];
+
+    const STORAGE_VOCAB = "jp_match_vocab_v1";
+    const STORAGE_RECORDS = "jp_match_records_v1";
+    const STORAGE_CONFIG = "jp_match_config_v1";
+
+    const MODE_OPTIONS = {
+      count: [
+        { value: 20, label: "20 題" },
+        { value: 50, label: "50 題" },
+        { value: 100, label: "100 題" }
+      ],
+      time: [
+        { value: 60, label: "60 秒" },
+        { value: 120, label: "120 秒" },
+        { value: 180, label: "180 秒" }
+      ]
+    };
+
+    let vocab = [];
+    let records = { count: {}, time: {} };
+    let config = {
+      mode: "count",
+      countTarget: 100,
+      timeTarget: 60,
+      displayMode: "reading", // 預設：僅顯示讀音（不用漢字）
+      remoteSource: DEFAULT_REMOTE_SOURCE
+    };
+    let syncStateText = "本機快取";
+    let game = null;
+    let timerRaf = null;
+
+    const $ = id => document.getElementById(id);
+
+    function loadStorage() {
+      try {
+        const v = localStorage.getItem(STORAGE_VOCAB);
+        vocab = v ? JSON.parse(v) : [...DEFAULT_VOCAB];
+        if (!Array.isArray(vocab) || vocab.length < 5) vocab = [...DEFAULT_VOCAB];
+      } catch { vocab = [...DEFAULT_VOCAB]; }
+
+      try {
+        const r = localStorage.getItem(STORAGE_RECORDS);
+        records = r ? JSON.parse(r) : { count: {}, time: {} };
+      } catch { records = { count: {}, time: {} }; }
+
+      try {
+        const c = localStorage.getItem(STORAGE_CONFIG);
+        if (c) config = { ...config, ...JSON.parse(c) };
+        if (!["reading", "furigana", "kanji"].includes(config.displayMode)) {
+          config.displayMode = "reading";
+        }
+        if (!config.remoteSource && DEFAULT_REMOTE_SOURCE) config.remoteSource = DEFAULT_REMOTE_SOURCE;
+      } catch {}
+    }
+
+    function saveConfig() {
+      try { localStorage.setItem(STORAGE_CONFIG, JSON.stringify(config)); } catch {}
+    }
+    function saveRecords() {
+      try { localStorage.setItem(STORAGE_RECORDS, JSON.stringify(records)); } catch {}
+    }
+    function saveVocab(list) {
+      vocab = list;
+      try { localStorage.setItem(STORAGE_VOCAB, JSON.stringify(vocab)); } catch {}
+    }
+
+    // ==========================================
+    // 雲端同步（自動相容 Gist ID、Gist 網頁網址與 JSON URL）
+    // ==========================================
+    function resolveRemoteUrl(rawSource) {
+      const src = (rawSource || "").trim();
+      if (!src) return "";
+      const gistPageMatch = src.match(/^https?:\/\/gist\.github\.com\/(?:[^/]+\/)?([a-f0-9]{16,})/i);
+      if (gistPageMatch) {
+        return `https://api.github.com/gists/${gistPageMatch[1]}?t=${Date.now()}`;
+      }
+      if (/^https?:\/\//i.test(src)) {
+        return `${src}${src.includes("?") ? "&" : "?"}t=${Date.now()}`;
+      }
+      return `https://api.github.com/gists/${encodeURIComponent(src)}?t=${Date.now()}`;
+    }
+
+    async function syncRemoteVocab(silent = false) {
+      const fetchUrl = resolveRemoteUrl(config.remoteSource);
+      if (!fetchUrl) {
+        syncStateText = "點 ⚙️ 設 Gist ID 同步";
+        $("syncBadge").textContent = syncStateText;
+        return false;
+      }
+
+      syncStateText = "同步中…";
+      $("syncBadge").textContent = syncStateText;
+
+      try {
+        const resp = await fetch(fetchUrl);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+
+        let rawList = null;
+        if (Array.isArray(data)) {
+          rawList = data;
+        } else if (data && data.files) {
+          const fileObj = data.files["match_vocab.json"] || Object.values(data.files)[0];
+          if (!fileObj) throw new Error("Gist 裡找不到 JSON 檔案");
+          let contentText = fileObj.content || "";
+          if (fileObj.truncated && fileObj.raw_url) {
+            const rawResp = await fetch(fileObj.raw_url);
+            contentText = await rawResp.text();
+          }
+          rawList = JSON.parse(contentText);
+        }
+
+        if (!Array.isArray(rawList) || rawList.length < 5) {
+          throw new Error("字庫內容不足 5 個單字");
+        }
+
+        const cleaned = rawList
+          .map(x => ({
+            word: String(x.word || "").trim(),
+            reading: String(x.reading || "").trim(),
+            meaning: String(x.meaning || "").trim()
+          }))
+          .filter(x => x.word && x.meaning);
+
+        if (cleaned.length < 5) throw new Error("有效單字不足 5 筆");
+
+        saveVocab(cleaned);
+        syncStateText = `☁️ 已同步（${cleaned.length}字）`;
+        renderHome();
+        if (!silent) alert(`同步成功！已更新 ${cleaned.length} 個已學單字。`);
+        return true;
+      } catch (err) {
+        syncStateText = `⚠️ 離線快取中`;
+        $("syncBadge").textContent = syncStateText;
+        if (!silent) alert(`雲端同步失敗（目前續用離線快取）：${err.message}`);
+        return false;
+      }
+    }
+
+    // ==========================================
+    // 工具函式與顯示模式
+    // ==========================================
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function hasKanji(s) {
+      return /[\u4e00-\u9fff々]/.test(s || "");
+    }
+
+    function getJapaneseDisplayText(item) {
+      if (config.displayMode === "reading") {
+        return item.reading || item.word;
+      }
+      return item.word;
+    }
+
+    function renderJapaneseHtml(item) {
+      if (config.displayMode === "reading") {
+        return escapeHtml(item.reading || item.word);
+      }
+      const w = escapeHtml(item.word);
+      const r = escapeHtml(item.reading);
+      if (config.displayMode === "furigana" && r && r !== item.word && hasKanji(item.word)) {
+        return `<ruby>${w}<rt>${r}</rt></ruby>`;
+      }
+      return w;
+    }
+
+    function formatTimeMs(ms) {
+      const totalSec = Math.max(0, ms) / 1000;
+      const mins = Math.floor(totalSec / 60);
+      const secs = Math.floor(totalSec % 60);
+      const tenths = Math.floor((totalSec * 10) % 10);
+      return `${mins}:${String(secs).padStart(2, "0")}.${tenths}`;
+    }
+
+    function formatCountdown(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${String(r).padStart(2, "0")}`;
+    }
+
+    function showScreen(name) {
+      ["screenHome", "screenPlay", "screenResult", "screenSettings"].forEach(id => {
+        $(id).classList.toggle("hidden", id !== name);
+      });
+    }
+
+    function currentTargetValue() {
+      return config.mode === "count" ? config.countTarget : config.timeTarget;
+    }
+
+    function renderHome() {
+      showScreen("screenHome");
+      $("bankCountLabel").textContent = `目前字庫：${vocab.length} 個單字`;
+      $("syncBadge").textContent = syncStateText;
+      $("progressFill").style.width = "0%";
+      $("progressLabel").textContent = "準備開始";
+      $("timerPill").classList.remove("urgent");
+      $("timerText").textContent = config.mode === "count" ? "0:00.0" : formatCountdown(config.timeTarget);
+
+      document.querySelectorAll("#modeGroup .seg-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === config.mode);
+      });
+
+      const tg = $("targetGroup");
+      tg.innerHTML = "";
+      const activeVal = currentTargetValue();
+      MODE_OPTIONS[config.mode].forEach(opt => {
+        const b = document.createElement("button");
+        b.className = "seg-btn" + (opt.value === activeVal ? " active" : "");
+        b.textContent = opt.label;
+        b.onclick = () => {
+          if (config.mode === "count") config.countTarget = opt.value;
+          else config.timeTarget = opt.value;
+          saveConfig();
+          renderHome();
+        };
+        tg.appendChild(b);
+      });
+
+      const title = config.mode === "count"
+        ? `🏆 固定 ${activeVal} 題最快紀錄`
+        : `🏆 限時 ${activeVal} 秒最高配對`;
+      $("rankTitle").textContent = title;
+      renderRankList($("homeRankList"), config.mode, activeVal);
+    }
+
+    function renderRankList(container, mode, targetVal) {
+      const list = (records[mode] && records[mode][targetVal]) || [];
+      if (!list.length) {
+        container.innerHTML = `<div class="hint-text" style="text-align:center; padding:10px 0;">尚無紀錄，快來挑戰第一筆成績！</div>`;
+        return;
+      }
+      container.innerHTML = list.slice(0, 8).map((rec, idx) => {
+        const main = mode === "count" ? formatTimeMs(rec.timeMs) : `${rec.score} 組`;
+        return `
+          <div class="rank-item ${idx === 0 ? "top1" : ""}">
+            <div class="rank-left">
+              <span class="rank-num">${idx + 1}</span>
+              <span>${main}</span>
+            </div>
+            <div class="rank-meta">
+              準確率 ${rec.accuracy}% ・ 連擊 ${rec.maxStreak}<br/>
+              ${rec.date}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ==========================================
+    // 遊戲核心邏輯（無延遲配對 + 防同音字同頁撞車）
+    // ==========================================
+    function drawFiveDistinctPairs() {
+      if (game.pool.length < 5) game.pool = game.pool.concat(shuffle(vocab));
+      const picked = [];
+      const usedWords = new Set();
+      const usedMeanings = new Set();
+      const usedDisplay = new Set();
+
+      let safety = 0;
+      while (picked.length < 5 && safety < vocab.length * 3) {
+        safety++;
+        if (!game.pool.length) game.pool = shuffle(vocab);
+        const item = game.pool.shift();
+        const disp = getJapaneseDisplayText(item);
+        if (!usedWords.has(item.word) && !usedMeanings.has(item.meaning) && !usedDisplay.has(disp)) {
+          picked.push(item);
+          usedWords.add(item.word);
+          usedMeanings.add(item.meaning);
+          usedDisplay.add(disp);
+        } else {
+          game.pool.push(item);
+        }
+      }
+      while (picked.length < 5) {
+        if (!game.pool.length) game.pool = shuffle(vocab);
+        picked.push(game.pool.shift());
+      }
+      return picked;
+    }
+
+    function startGame() {
+      if (vocab.length < 5) {
+        alert("字庫至少需要 5 個單字才能開始！");
+        return;
+      }
+
+      game = {
+        mode: config.mode,
+        target: currentTargetValue(),
+        pool: shuffle(vocab),
+        matchedTotal: 0,
+        attempts: 0,
+        correctAttempts: 0,
+        streak: 0,
+        maxStreak: 0,
+        mistakes: new Map(),
+        pageMatched: 0,
+        selectedLeft: null,
+        selectedRight: null,
+        startTime: performance.now(),
+        ended: false,
+        transitioning: false
+      };
+
+      showScreen("screenPlay");
+      $("timerPill").classList.remove("urgent");
+      updateHud();
+      loadNextPage();
+      startTimerLoop();
+    }
+
+    function updateHud() {
+      $("streakBadge").textContent = `● 連擊次數：${game.streak}`;
+      $("streakBadge").classList.toggle("hot", game.streak >= 10);
+
+      if (game.mode === "count") {
+        const pct = Math.min(100, (game.matchedTotal / game.target) * 100);
+        $("progressFill").style.width = `${pct}%`;
+        $("progressLabel").textContent = `${game.matchedTotal} / ${game.target}`;
+      } else {
+        $("progressLabel").textContent = `已配對 ${game.matchedTotal} 組`;
+      }
+    }
+
+    function loadNextPage() {
+      if (game.ended) return;
+      const pairs = drawFiveDistinctPairs();
+      const leftItems = shuffle(pairs.map((p, idx) => ({ id: idx, item: p })));
+      const rightItems = shuffle(pairs.map((p, idx) => ({ id: idx, item: p })));
+
+      game.pageMatched = 0;
+      game.selectedLeft = null;
+      game.selectedRight = null;
+      game.transitioning = false;
+
+      const board = $("board");
+      board.innerHTML = "";
+
+      for (let row = 0; row < 5; row++) {
+        const L = leftItems[row];
+        const R = rightItems[row];
+
+        const btnL = document.createElement("button");
+        btnL.className = "tile";
+        btnL.dataset.side = "L";
+        btnL.dataset.id = L.id;
+        btnL.innerHTML = escapeHtml(L.item.meaning);
+        btnL._pairItem = L.item;
+        btnL.addEventListener("pointerdown", onTileTap, { passive: false });
+
+        const btnR = document.createElement("button");
+        btnR.className = "tile";
+        btnR.dataset.side = "R";
+        btnR.dataset.id = R.id;
+        btnR.innerHTML = renderJapaneseHtml(R.item);
+        btnR._pairItem = R.item;
+        btnR.addEventListener("pointerdown", onTileTap, { passive: false });
+
+        board.appendChild(btnL);
+        board.appendChild(btnR);
+      }
+    }
+
+    function onTileTap(e) {
+      e.preventDefault();
+      if (!game || game.ended || game.transitioning) return;
+      const btn = e.currentTarget;
+      if (btn.classList.contains("matched")) return;
+
+      const side = btn.dataset.side;
+      if (side === "L") {
+        if (game.selectedLeft === btn) {
+          btn.classList.remove("selected");
+          game.selectedLeft = null;
+          return;
+        }
+        if (game.selectedLeft) game.selectedLeft.classList.remove("selected");
+        game.selectedLeft = btn;
+        btn.classList.add("selected");
+      } else {
+        if (game.selectedRight === btn) {
+          btn.classList.remove("selected");
+          game.selectedRight = null;
+          return;
+        }
+        if (game.selectedRight) game.selectedRight.classList.remove("selected");
+        game.selectedRight = btn;
+        btn.classList.add("selected");
+      }
+
+      if (game.selectedLeft && game.selectedRight) {
+        checkPair(game.selectedLeft, game.selectedRight);
+      }
+    }
+
+    function checkPair(btnL, btnR) {
+      game.attempts++;
+      const isMatch = btnL.dataset.id === btnR.dataset.id;
+
+      game.selectedLeft = null;
+      game.selectedRight = null;
+      btnL.classList.remove("selected");
+      btnR.classList.remove("selected");
+
+      if (isMatch) {
+        game.correctAttempts++;
+        game.matchedTotal++;
+        game.pageMatched++;
+        game.streak++;
+        if (game.streak > game.maxStreak) game.maxStreak = game.streak;
+
+        btnL.classList.add("just-matched", "matched");
+        btnR.classList.add("just-matched", "matched");
+        updateHud();
+
+        if (game.mode === "count" && game.matchedTotal >= game.target) {
+          finishGame();
+          return;
+        }
+
+        if (game.pageMatched >= 5) {
+          game.transitioning = true;
+          setTimeout(() => {
+            if (!game.ended) loadNextPage();
+          }, 90);
+        }
+      } else {
+        game.streak = 0;
+        const lItem = btnL._pairItem;
+        const rItem = btnR._pairItem;
+        game.mistakes.set(lItem.word, lItem);
+        game.mistakes.set(rItem.word, rItem);
+        updateHud();
+
+        btnL.classList.remove("wrong");
+        btnR.classList.remove("wrong");
+        void btnL.offsetWidth;
+        btnL.classList.add("wrong");
+        btnR.classList.add("wrong");
+        setTimeout(() => {
+          btnL.classList.remove("wrong");
+          btnR.classList.remove("wrong");
+        }, 230);
+      }
+    }
+
+    function startTimerLoop() {
+      cancelAnimationFrame(timerRaf);
+      function tick() {
+        if (!game || game.ended) return;
+        const elapsedMs = performance.now() - game.startTime;
+
+        if (game.mode === "count") {
+          $("timerText").textContent = formatTimeMs(elapsedMs);
+        } else {
+          const remainSec = game.target - elapsedMs / 1000;
+          $("timerText").textContent = formatCountdown(remainSec);
+          const pct = Math.max(0, (remainSec / game.target) * 100);
+          $("progressFill").style.width = `${pct}%`;
+          if (remainSec <= 10) $("timerPill").classList.add("urgent");
+          if (remainSec <= 0) {
+            finishGame();
+            return;
+          }
+        }
+        timerRaf = requestAnimationFrame(tick);
+      }
+      timerRaf = requestAnimationFrame(tick);
+    }
+
+    function finishGame(aborted = false) {
+      if (!game || game.ended) return;
+      game.ended = true;
+      cancelAnimationFrame(timerRaf);
+
+      if (aborted) {
+        renderHome();
+        return;
+      }
+
+      const elapsedMs = Math.round(performance.now() - game.startTime);
+      const accuracy = game.attempts > 0
+        ? Math.round((game.correctAttempts / game.attempts) * 100)
+        : 100;
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+      if (game.mode === "count") {
+        $("timerText").textContent = formatTimeMs(elapsedMs);
+        $("progressFill").style.width = "100%";
+      } else {
+        $("timerText").textContent = "0:00";
+        $("progressFill").style.width = "0%";
+      }
+
+      const entry = {
+        timeMs: elapsedMs,
+        score: game.matchedTotal,
+        accuracy,
+        maxStreak: game.maxStreak,
+        date: dateStr
+      };
+
+      const modeBucket = records[game.mode] || (records[game.mode] = {});
+      const list = modeBucket[game.target] || (modeBucket[game.target] = []);
+      const prevBest = list[0];
+      list.push(entry);
+
+      if (game.mode === "count") {
+        list.sort((a, b) => a.timeMs - b.timeMs || b.accuracy - a.accuracy);
+      } else {
+        list.sort((a, b) => b.score - a.score || b.accuracy - a.accuracy || b.maxStreak - a.maxStreak);
+      }
+      modeBucket[game.target] = list.slice(0, 20);
+      saveRecords();
+
+      const isPB = !prevBest || (
+        game.mode === "count" ? elapsedMs < prevBest.timeMs : game.matchedTotal > prevBest.score
+      );
+
+      showScreen("screenResult");
+      $("resPbTag").classList.toggle("hidden", !isPB);
+      if (game.mode === "count") {
+        $("resSubTitle").textContent = `完成 ${game.target} 組配對用時`;
+        $("resMainNum").textContent = formatTimeMs(elapsedMs);
+      } else {
+        $("resSubTitle").textContent = `限時 ${game.target} 秒共配對`;
+        $("resMainNum").textContent = `${game.matchedTotal} 組`;
+      }
+      $("resDetails").textContent = `準確率 ${accuracy}% ・ 最高連擊 ${game.maxStreak}`;
+      renderRankList($("resRankList"), game.mode, game.target);
+
+      const mistakes = Array.from(game.mistakes.values());
+      $("resMistakesBox").classList.toggle("hidden", mistakes.length === 0);
+      $("resMistakesList").innerHTML = mistakes.map(m => `
+        <div class="mistake-item">
+          <span>${escapeHtml(m.reading || m.word)}${m.reading && m.reading !== m.word ? `（${escapeHtml(m.word)}）` : ""}</span>
+          <span style="color:var(--text-sub);">${escapeHtml(m.meaning)}</span>
+        </div>
+      `).join("");
+    }
+
+    function parseCustomVocab(rawText) {
+      const text = (rawText || "").trim();
+      if (!text) return null;
+      if (text.startsWith("[")) {
+        const parsed = JSON.parse(text);
+        const list = parsed
+          .map(x => ({
+            word: String(x.word || "").trim(),
+            reading: String(x.reading || "").trim(),
+            meaning: String(x.meaning || "").trim()
+          }))
+          .filter(x => x.word && x.meaning);
+        return list.length >= 5 ? list : null;
+      }
+      const list = [];
+      for (const line of text.split(/\r?\n/)) {
+        const s = line.trim();
+        if (!s) continue;
+        const parts = s.includes("\t") ? s.split("\t") : s.split(/[,，]/);
+        if (parts.length >= 3) {
+          const word = parts[0].trim();
+          const reading = parts[1].trim();
+          const meaning = parts.slice(2).join("，").trim();
+          if (word && meaning) list.push({ word, reading, meaning });
+        } else if (parts.length === 2) {
+          const word = parts[0].trim();
+          const meaning = parts[1].trim();
+          if (word && meaning) list.push({ word, reading: "", meaning });
+        }
+      }
+      return list.length >= 5 ? list : null;
+    }
+
+    document.querySelectorAll("#modeGroup .seg-btn").forEach(btn => {
+      btn.onclick = () => {
+        config.mode = btn.dataset.mode;
+        saveConfig();
+        renderHome();
+      };
+    });
+
+    document.querySelectorAll("#displayModeGroup .seg-btn").forEach(btn => {
+      btn.onclick = () => {
+        config.displayMode = btn.dataset.disp;
+        saveConfig();
+        document.querySelectorAll("#displayModeGroup .seg-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.disp === config.displayMode);
+        });
+      };
+    });
+
+    $("btnStart").onclick = startGame;
+    $("btnRetry").onclick = startGame;
+    $("btnBackHome").onclick = renderHome;
+    $("btnQuit").onclick = () => finishGame(true);
+    $("btnSyncNow").onclick = () => syncRemoteVocab(false);
+
+    $("btnSettings").onclick = () => {
+      if (game && !game.ended) finishGame(true);
+      $("remoteInput").value = config.remoteSource || "";
+      document.querySelectorAll("#displayModeGroup .seg-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.disp === config.displayMode);
+      });
+      showScreen("screenSettings");
+    };
+    $("btnCloseSettings").onclick = renderHome;
+
+    $("btnSaveRemote").onclick = async () => {
+      config.remoteSource = $("remoteInput").value.trim();
+      saveConfig();
+      const ok = await syncRemoteVocab(false);
+      if (ok) renderHome();
+    };
+
+    $("btnSaveVocab").onclick = () => {
+      try {
+        const list = parseCustomVocab($("vocabInput").value);
+        if (!list) {
+          alert("格式有誤或有效單字少於 5 個！");
+          return;
+        }
+        saveVocab(list);
+        syncStateText = "手動匯入字庫";
+        alert(`成功套用 ${list.length} 個單字！`);
+        renderHome();
+      } catch (err) {
+        alert("JSON 解析失敗：" + err.message);
+      }
+    };
+
+    $("fileImport").onchange = e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => { $("vocabInput").value = ev.target.result; };
+      reader.readAsText(file, "UTF-8");
+      e.target.value = "";
+    };
+
+    $("btnClearRecords").onclick = () => {
+      if (confirm("確定要清除所有模式的排行榜紀錄嗎？")) {
+        records = { count: {}, time: {} };
+        saveRecords();
+        alert("紀錄已清除。");
+      }
+    };
+
+    // 初始化並自動背景同步最新字庫
+    loadStorage();
+    renderHome();
+    syncRemoteVocab(true);
+  </script>
+</body>
+</html>
