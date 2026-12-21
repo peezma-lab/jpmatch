@@ -266,10 +266,6 @@
     .seg-group.three {
       grid-template-columns: repeat(3, 1fr);
     }
-    .seg-group.five {
-      grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
-    }
     .seg-btn {
       padding: 10px 6px;
       border-radius: 12px;
@@ -281,10 +277,6 @@
       cursor: pointer;
       text-align: center;
     }
-    .seg-group.five .seg-btn {
-      padding: 9px 2px;
-      font-size: 13px;
-    }
     .seg-btn.active {
       border-color: var(--accent);
       background: var(--accent-soft);
@@ -293,13 +285,14 @@
 
     .stage-spec {
       margin-top: 10px;
-      padding: 7px 10px;
+      padding: 9px 10px;
       background: var(--card);
       border-radius: 10px;
       font-size: 13px;
       color: var(--text-sub);
       text-align: center;
       font-weight: 600;
+      line-height: 1.45;
     }
 
     .primary-btn {
@@ -342,7 +335,7 @@
       border-radius: 11px;
       font-size: 14px;
     }
-    .rank-left { display: flex; align-items: center; gap: 9px; font-weight: 700; }
+    .rank-left { display: flex; align-items: center; gap: 8px; font-weight: 700; }
     .rank-num {
       width: 22px;
       height: 22px;
@@ -462,9 +455,8 @@
           <button class="seg-btn active" data-mode="time">⏱️ 限時挑戰</button>
           <button class="seg-btn" data-mode="count">🏁 放題競速</button>
         </div>
-        <div style="height: 10px;"></div>
-        <div class="seg-group three" id="targetGroup"></div>
-        <div class="stage-spec hidden" id="stageSpec"></div>
+        <div class="seg-group three hidden" id="targetGroup" style="margin-top:10px;"></div>
+        <div class="stage-spec" id="stageSpec"></div>
       </div>
 
       <button class="primary-btn" id="btnStart">開始挑戰</button>
@@ -497,17 +489,17 @@
       </div>
 
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-        <button class="primary-btn" id="btnRetry" style="font-size:16px; padding:13px;">再戰一局</button>
+        <button class="primary-btn" id="btnNextOrRetry" style="font-size:16px; padding:13px;">下一關</button>
         <button class="secondary-btn" id="btnBackHome">回首頁</button>
       </div>
 
       <div class="card-box">
-        <h3 id="resRankTitle">🏆 本項目排行榜</h3>
+        <h3 id="resRankTitle">🏆 排行榜</h3>
         <div class="rank-list" id="resRankList"></div>
       </div>
 
       <div class="card-box hidden" id="resMistakesBox">
-        <h3>📝 本局按錯的單字</h3>
+        <h3>📝 本關按錯的單字</h3>
         <div id="resMistakesList"></div>
       </div>
     </div>
@@ -596,7 +588,7 @@
       { value: 60, label: "60 題" }
     ];
 
-    // 限時挑戰：Lv.1 ~ Lv.10 關卡曲線（題數 + 限制時間）
+    // 限時挑戰：每次從 Lv.1 開始連續闖關（題數 + 限制時間）
     const TIME_STAGES = [
       { level: 1,  label: "Lv.1",  count: 15, time: 45 },
       { level: 2,  label: "Lv.2",  count: 20, time: 52 },
@@ -615,13 +607,13 @@
     let config = {
       mode: "time",           // 預設停在左邊：限時挑戰
       countTarget: 40,        // 放題競速預設 40 題
-      timeLevel: 1,           // 限時挑戰預設 Lv.1
       displayMode: "reading", // 預設：僅顯示讀音
       sfxEnabled: true,       // 按鈕與配對音效
       bgPulseEnabled: true,   // 隨時間變化的背景節拍音
       remoteSource: DEFAULT_REMOTE_SOURCE
     };
     let syncStateText = "本機快取";
+    let currentRun = null;    // 限時挑戰連續闖關狀態
     let game = null;
     let timerRaf = null;
 
@@ -727,7 +719,6 @@
         if (c) config = { ...config, ...JSON.parse(c) };
         if (!["time", "count"].includes(config.mode)) config.mode = "time";
         if (![20, 40, 60].includes(config.countTarget)) config.countTarget = 40;
-        if (!TIME_STAGES.some(s => s.level === config.timeLevel)) config.timeLevel = 1;
         if (!["reading", "furigana", "kanji"].includes(config.displayMode)) {
           config.displayMode = "reading";
         }
@@ -829,8 +820,17 @@
       return TIME_STAGES.find(s => s.level === level) || TIME_STAGES[0];
     }
 
-    function getRecordKey(mode, val) {
-      return mode === "time" ? `lv${val}` : String(val);
+    function compareTimeRuns(a, b) {
+      if ((b.maxLevelCleared || 0) !== (a.maxLevelCleared || 0)) {
+        return (b.maxLevelCleared || 0) - (a.maxLevelCleared || 0);
+      }
+      if (a.allCleared && b.allCleared) {
+        return a.totalTimeMs - b.totalTimeMs || b.accuracy - a.accuracy;
+      }
+      if ((b.lastScore || 0) !== (a.lastScore || 0)) {
+        return (b.lastScore || 0) - (a.lastScore || 0);
+      }
+      return a.totalTimeMs - b.totalTimeMs || b.accuracy - a.accuracy;
     }
 
     function shuffle(arr) {
@@ -912,36 +912,22 @@
 
       const tg = $("targetGroup");
       const spec = $("stageSpec");
-      tg.innerHTML = "";
 
       if (config.mode === "time") {
-        tg.className = "seg-group five";
-        const curStage = getStage(config.timeLevel);
-        $("timerText").textContent = formatCountdown(curStage.time);
-
-        TIME_STAGES.forEach(st => {
-          const b = document.createElement("button");
-          b.className = "seg-btn" + (st.level === curStage.level ? " active" : "");
-          b.textContent = st.label;
-          b.onclick = () => {
-            sfxTap();
-            config.timeLevel = st.level;
-            saveConfig();
-            renderHome();
-          };
-          tg.appendChild(b);
-        });
-
-        const avg = (curStage.time / curStage.count).toFixed(2);
-        spec.textContent = `${curStage.label}：限時 ${curStage.time} 秒內完成 ${curStage.count} 題（平均 ${avg} 秒／題）`;
+        tg.classList.add("hidden");
+        const first = TIME_STAGES[0];
+        $("timerText").textContent = formatCountdown(first.time);
+        spec.innerHTML = `每次從 <b>Lv.1</b> 開始連續闖關（共 ${TIME_STAGES.length} 關）<br/>Lv.1 起跳：${first.time} 秒內完成 ${first.count} 題`;
         spec.classList.remove("hidden");
-
-        $("rankTitle").textContent = `🏆 限時挑戰 ${curStage.label} 排行榜`;
-        renderRankList($("homeRankList"), "time", curStage.level);
+        $("btnStart").textContent = "從 Lv.1 開始挑戰";
+        $("rankTitle").textContent = "🏆 限時挑戰闖關排行榜";
+        renderRankList($("homeRankList"), "time");
       } else {
-        tg.className = "seg-group three";
+        tg.classList.remove("hidden");
+        tg.innerHTML = "";
         spec.classList.add("hidden");
         $("timerText").textContent = "0:00.0";
+        $("btnStart").textContent = "開始挑戰";
 
         COUNT_OPTIONS.forEach(opt => {
           const b = document.createElement("button");
@@ -962,29 +948,51 @@
     }
 
     function renderRankList(container, mode, targetVal) {
-      const key = getRecordKey(mode, targetVal);
-      const list = (records[mode] && records[mode][key]) || [];
+      const list = mode === "time"
+        ? ((records.time && records.time.run) || [])
+        : ((records.count && records.count[String(targetVal)]) || []);
+
       if (!list.length) {
         container.innerHTML = `<div class="hint-text" style="text-align:center; padding:10px 0;">尚無紀錄，快來挑戰第一筆成績！</div>`;
         return;
       }
+
       container.innerHTML = list.slice(0, 8).map((rec, idx) => {
-        let mainHtml = "";
         if (mode === "count") {
-          mainHtml = `<span>${formatTimeMs(rec.timeMs)}</span>`;
-        } else if (rec.cleared) {
-          mainHtml = `<span>${formatTimeMs(rec.timeMs)}</span><span class="status-tag pass">過關</span>`;
-        } else {
-          mainHtml = `<span>${rec.score}/${rec.targetCount || getStage(targetVal).count} 題</span><span class="status-tag fail">超時</span>`;
+          return `
+            <div class="rank-item ${idx === 0 ? "top1" : ""}">
+              <div class="rank-left">
+                <span class="rank-num">${idx + 1}</span>
+                <span>${formatTimeMs(rec.timeMs)}</span>
+              </div>
+              <div class="rank-meta">
+                準確率 ${rec.accuracy}% ・ 連擊 ${rec.maxStreak}<br/>
+                ${rec.date}
+              </div>
+            </div>
+          `;
         }
+
+        const clearedLv = rec.maxLevelCleared || 0;
+        let mainHtml = "";
+        let subLine = `準確率 ${rec.accuracy}% ・ 連擊 ${rec.maxStreak}`;
+        if (rec.allCleared) {
+          mainHtml = `<span>全破 Lv.${TIME_STAGES.length}</span><span class="status-tag pass">通關</span>`;
+          subLine = `總時 ${formatTimeMs(rec.totalTimeMs)} ・ ${rec.accuracy}%`;
+        } else if (clearedLv > 0) {
+          mainHtml = `<span>通過 Lv.${clearedLv}</span><span class="status-tag pass">${formatTimeMs(rec.totalTimeMs)}</span>`;
+        } else {
+          mainHtml = `<span>Lv.1 (${rec.lastScore || 0}/${rec.lastTarget || TIME_STAGES[0].count})</span><span class="status-tag fail">超時</span>`;
+        }
+
         return `
-          <div class="rank-item ${idx === 0 && (mode === "count" || rec.cleared) ? "top1" : ""}">
+          <div class="rank-item ${idx === 0 && clearedLv > 0 ? "top1" : ""}">
             <div class="rank-left">
               <span class="rank-num">${idx + 1}</span>
               ${mainHtml}
             </div>
             <div class="rank-meta">
-              準確率 ${rec.accuracy}% ・ 連擊 ${rec.maxStreak}<br/>
+              ${subLine}<br/>
               ${rec.date}
             </div>
           </div>
@@ -1024,24 +1032,76 @@
       return picked;
     }
 
-    function startGame() {
+    function startNewRun() {
       if (vocab.length < 5) {
         alert("字庫至少需要 5 個單字才能開始！");
         return;
       }
 
+      if (config.mode === "time") {
+        currentRun = {
+          id: Date.now(),
+          pool: shuffle(vocab),
+          maxLevelCleared: 0,
+          totalTimeMs: 0,
+          totalAttempts: 0,
+          totalCorrect: 0,
+          maxStreak: 0
+        };
+        startTimeLevel(1);
+      } else {
+        currentRun = null;
+        startCountGame();
+      }
+    }
+
+    function startTimeLevel(level) {
+      getAudioCtx();
+      sfxTap();
+
+      const stage = getStage(level);
+      const now = performance.now();
+
+      game = {
+        mode: "time",
+        level: stage.level,
+        target: stage.count,
+        timeLimit: stage.time,
+        pool: currentRun.pool,
+        matchedTotal: 0,
+        attempts: 0,
+        correctAttempts: 0,
+        streak: 0,
+        maxStreak: 0,
+        mistakes: new Map(),
+        pageMatched: 0,
+        selectedLeft: null,
+        selectedRight: null,
+        startTime: now,
+        lastPulseTime: now,
+        ended: false,
+        transitioning: false
+      };
+
+      $("playTitle").textContent = `限時挑戰 ${stage.label}`;
+      showScreen("screenPlay");
+      $("timerPill").classList.remove("urgent");
+      $("timerText").textContent = formatCountdown(stage.time);
+      updateHud();
+      loadNextPage();
+      startTimerLoop();
+    }
+
+    function startCountGame() {
       getAudioCtx();
       sfxTap();
 
       const now = performance.now();
-      const isTime = config.mode === "time";
-      const stage = isTime ? getStage(config.timeLevel) : null;
-
       game = {
-        mode: config.mode,
-        level: isTime ? stage.level : null,
-        target: isTime ? stage.count : config.countTarget,
-        timeLimit: isTime ? stage.time : null,
+        mode: "count",
+        level: null,
+        target: config.countTarget,
+        timeLimit: null,
         pool: shuffle(vocab),
         matchedTotal: 0,
         attempts: 0,
@@ -1058,7 +1118,7 @@
         transitioning: false
       };
 
-      $("playTitle").textContent = isTime ? `限時挑戰 ${stage.label}` : `放題競速 ${game.target} 題`;
+      $("playTitle").textContent = `放題競速 ${game.target} 題`;
       showScreen("screenPlay");
       $("timerPill").classList.remove("urgent");
       updateHud();
@@ -1257,6 +1317,7 @@
       cancelAnimationFrame(timerRaf);
 
       if (aborted) {
+        currentRun = null;
         renderHome();
         return;
       }
@@ -1282,63 +1343,104 @@
         $("progressFill").style.width = "100%";
       }
 
-      const entry = {
-        timeMs: elapsedMs,
-        score: game.matchedTotal,
-        targetCount: game.target,
-        cleared: isTime ? cleared : true,
-        accuracy,
-        maxStreak: game.maxStreak,
-        date: dateStr
-      };
-
-      const targetVal = isTime ? game.level : game.target;
-      const recKey = getRecordKey(game.mode, targetVal);
-      const modeBucket = records[game.mode] || (records[game.mode] = {});
-      const list = modeBucket[recKey] || (modeBucket[recKey] = []);
-      const prevBest = list[0];
-      list.push(entry);
-
-      if (game.mode === "count") {
-        list.sort((a, b) => a.timeMs - b.timeMs || b.accuracy - a.accuracy);
-      } else {
-        list.sort((a, b) => {
-          if (!!a.cleared !== !!b.cleared) return a.cleared ? -1 : 1;
-          if (a.cleared) return a.timeMs - b.timeMs || b.accuracy - a.accuracy;
-          return b.score - a.score || b.accuracy - a.accuracy || b.maxStreak - a.maxStreak;
-        });
-      }
-      modeBucket[recKey] = list.slice(0, 20);
-      saveRecords();
-
+      const nextBtn = $("btnNextOrRetry");
       let isPB = false;
-      if (game.mode === "count") {
-        isPB = !prevBest || elapsedMs < prevBest.timeMs;
-      } else if (cleared) {
-        isPB = !prevBest || !prevBest.cleared || elapsedMs < prevBest.timeMs;
-      }
-
-      showScreen("screenResult");
-      $("resPbTag").classList.toggle("hidden", !isPB);
 
       if (isTime) {
-        const stLabel = `Lv.${game.level}`;
+        // 累計本趟連續闖關成績（同一個 runId 只更新一筆，不洗版）
+        currentRun.totalAttempts += game.attempts;
+        currentRun.totalCorrect += game.correctAttempts;
+        if (game.maxStreak > currentRun.maxStreak) currentRun.maxStreak = game.maxStreak;
         if (cleared) {
-          $("resSubTitle").textContent = `限時挑戰 ${stLabel} 通關！（剩餘 ${(remainMs / 1000).toFixed(1)} 秒）`;
-          $("resMainNum").textContent = formatTimeMs(elapsedMs);
-        } else {
-          $("resSubTitle").textContent = `限時挑戰 ${stLabel} 時間到（限時 ${game.timeLimit} 秒）`;
-          $("resMainNum").textContent = `${game.matchedTotal} / ${game.target} 題`;
+          currentRun.maxLevelCleared = game.level;
+          currentRun.totalTimeMs += elapsedMs;
         }
-        $("resRankTitle").textContent = `🏆 限時挑戰 ${stLabel} 排行榜`;
+        const allCleared = cleared && game.level >= TIME_STAGES.length;
+        const runAccuracy = currentRun.totalAttempts > 0
+          ? Math.round((currentRun.totalCorrect / currentRun.totalAttempts) * 100)
+          : 100;
+
+        const runEntry = {
+          runId: currentRun.id,
+          maxLevelCleared: currentRun.maxLevelCleared,
+          allCleared,
+          lastScore: cleared ? 0 : game.matchedTotal,
+          lastTarget: game.target,
+          totalTimeMs: currentRun.totalTimeMs,
+          accuracy: runAccuracy,
+          maxStreak: currentRun.maxStreak,
+          date: dateStr
+        };
+
+        if (!records.time) records.time = {};
+        const list = records.time.run || (records.time.run = []);
+        const prevBest = list.find(r => r.runId !== currentRun.id);
+        const existingIdx = list.findIndex(r => r.runId === currentRun.id);
+        if (existingIdx >= 0) list[existingIdx] = runEntry;
+        else list.push(runEntry);
+        list.sort(compareTimeRuns);
+        records.time.run = list.slice(0, 20);
+        saveRecords();
+
+        isPB = cleared && (!prevBest || compareTimeRuns(runEntry, prevBest) < 0);
+
+        showScreen("screenResult");
+        $("resPbTag").classList.toggle("hidden", !isPB);
+
+        if (allCleared) {
+          $("resSubTitle").textContent = `🎉 恭喜全破 Lv.1～Lv.${TIME_STAGES.length}！`;
+          $("resMainNum").textContent = formatTimeMs(currentRun.totalTimeMs);
+          $("resDetails").textContent = `累計總準確率 ${runAccuracy}% ・ 最高連擊 ${currentRun.maxStreak}`;
+          nextBtn.textContent = "從 Lv.1 重來";
+          nextBtn.onclick = startNewRun;
+        } else if (cleared) {
+          const nextStage = getStage(game.level + 1);
+          $("resSubTitle").textContent = `Lv.${game.level} 通關！（剩餘 ${(remainMs / 1000).toFixed(1)} 秒）`;
+          $("resMainNum").textContent = formatTimeMs(elapsedMs);
+          $("resDetails").textContent = `本關準確率 ${accuracy}% ・ 下一關 Lv.${nextStage.level}（${nextStage.time} 秒／${nextStage.count} 題）`;
+          nextBtn.textContent = `下一關（Lv.${nextStage.level}）`;
+          nextBtn.onclick = () => startTimeLevel(nextStage.level);
+        } else {
+          $("resSubTitle").textContent = `Lv.${game.level} 時間到（限時 ${game.timeLimit} 秒）`;
+          $("resMainNum").textContent = `${game.matchedTotal} / ${game.target} 題`;
+          $("resDetails").textContent = `本次共通過 ${currentRun.maxLevelCleared} 關 ・ 準確率 ${accuracy}%`;
+          nextBtn.textContent = "從 Lv.1 重來";
+          nextBtn.onclick = startNewRun;
+        }
+
+        $("resRankTitle").textContent = "🏆 限時挑戰闖關排行榜";
+        renderRankList($("resRankList"), "time");
       } else {
+        const entry = {
+          timeMs: elapsedMs,
+          score: game.matchedTotal,
+          accuracy,
+          maxStreak: game.maxStreak,
+          date: dateStr
+        };
+
+        const recKey = String(game.target);
+        const modeBucket = records.count || (records.count = {});
+        const list = modeBucket[recKey] || (modeBucket[recKey] = []);
+        const prevBest = list[0];
+        list.push(entry);
+        list.sort((a, b) => a.timeMs - b.timeMs || b.accuracy - a.accuracy);
+        modeBucket[recKey] = list.slice(0, 20);
+        saveRecords();
+
+        isPB = !prevBest || elapsedMs < prevBest.timeMs;
+
+        showScreen("screenResult");
+        $("resPbTag").classList.toggle("hidden", !isPB);
         $("resSubTitle").textContent = `放題競速完成 ${game.target} 題用時`;
         $("resMainNum").textContent = formatTimeMs(elapsedMs);
+        $("resDetails").textContent = `準確率 ${accuracy}% ・ 最高連擊 ${game.maxStreak}`;
         $("resRankTitle").textContent = `🏆 放題競速 ${game.target} 題排行榜`;
-      }
+        renderRankList($("resRankList"), "count", game.target);
 
-      $("resDetails").textContent = `準確率 ${accuracy}% ・ 最高連擊 ${game.maxStreak}`;
-      renderRankList($("resRankList"), game.mode, targetVal);
+        nextBtn.textContent = "再戰一局";
+        nextBtn.onclick = startNewRun;
+      }
 
       const mistakes = Array.from(game.mistakes.values());
       $("resMistakesBox").classList.toggle("hidden", mistakes.length === 0);
@@ -1426,9 +1528,8 @@
       if (config.bgPulseEnabled) sfxTap();
     };
 
-    $("btnStart").onclick = startGame;
-    $("btnRetry").onclick = startGame;
-    $("btnBackHome").onclick = () => { sfxTap(); renderHome(); };
+    $("btnStart").onclick = startNewRun;
+    $("btnBackHome").onclick = () => { sfxTap(); currentRun = null; renderHome(); };
     $("btnQuit").onclick = () => finishGame(true);
     $("btnSyncNow").onclick = () => { sfxTap(); syncRemoteVocab(false); };
 
