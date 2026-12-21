@@ -266,8 +266,12 @@
     .seg-group.three {
       grid-template-columns: repeat(3, 1fr);
     }
+    .seg-group.five {
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
     .seg-btn {
-      padding: 10px 8px;
+      padding: 10px 6px;
       border-radius: 12px;
       border: 1.5px solid var(--card-border);
       background: var(--card);
@@ -277,10 +281,25 @@
       cursor: pointer;
       text-align: center;
     }
+    .seg-group.five .seg-btn {
+      padding: 9px 2px;
+      font-size: 13px;
+    }
     .seg-btn.active {
       border-color: var(--accent);
       background: var(--accent-soft);
       color: #FFD7C4;
+    }
+
+    .stage-spec {
+      margin-top: 10px;
+      padding: 7px 10px;
+      background: var(--card);
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--text-sub);
+      text-align: center;
+      font-weight: 600;
     }
 
     .primary-btn {
@@ -337,6 +356,14 @@
     }
     .rank-item.top1 .rank-num { background: #E9B949; color: #2A2005; }
     .rank-meta { font-size: 12px; color: var(--text-sub); text-align: right; }
+    .status-tag {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .status-tag.pass { background: rgba(108, 203, 96, 0.2); color: #A6EC9E; }
+    .status-tag.fail { background: rgba(232, 93, 93, 0.2); color: #FF9E9E; }
 
     .big-result { text-align: center; padding: 14px 10px; }
     .big-result .num {
@@ -412,7 +439,7 @@
       </div>
       <div class="timer-pill" id="timerPill">
         <span class="timer-dot">⏱</span>
-        <span id="timerText">0:00.0</span>
+        <span id="timerText">0:45</span>
       </div>
     </div>
 
@@ -432,11 +459,12 @@
       <div class="card-box">
         <h3>選擇遊戲模式</h3>
         <div class="seg-group" id="modeGroup">
-          <button class="seg-btn active" data-mode="count">🏁 固定題數競速</button>
-          <button class="seg-btn" data-mode="time">⏱️ 限時衝刺挑戰</button>
+          <button class="seg-btn active" data-mode="time">⏱️ 限時挑戰</button>
+          <button class="seg-btn" data-mode="count">🏁 放題競速</button>
         </div>
         <div style="height: 10px;"></div>
         <div class="seg-group three" id="targetGroup"></div>
+        <div class="stage-spec hidden" id="stageSpec"></div>
       </div>
 
       <button class="primary-btn" id="btnStart">開始挑戰</button>
@@ -450,7 +478,7 @@
     <!-- 畫面 2：遊戲進行中 -->
     <div id="screenPlay" class="hidden" style="flex:1; display:flex; flex-direction:column; min-height:0;">
       <div class="header-info">
-        <h1 class="game-title">選擇配對</h1>
+        <h1 class="game-title" id="playTitle">選擇配對</h1>
         <div class="stats-row">
           <span class="streak-badge" id="streakBadge">● 連擊次數：0</span>
           <button class="icon-btn" id="btnQuit" style="width:auto; padding:0 10px; height:28px; font-size:12px;">結束</button>
@@ -474,7 +502,7 @@
       </div>
 
       <div class="card-box">
-        <h3>🏆 本項目排行榜</h3>
+        <h3 id="resRankTitle">🏆 本項目排行榜</h3>
         <div class="rank-list" id="resRankList"></div>
       </div>
 
@@ -561,25 +589,33 @@
     const STORAGE_RECORDS = "jp_match_records_v1";
     const STORAGE_CONFIG = "jp_match_config_v1";
 
-    const MODE_OPTIONS = {
-      count: [
-        { value: 20, label: "20 題" },
-        { value: 50, label: "50 題" },
-        { value: 100, label: "100 題" }
-      ],
-      time: [
-        { value: 60, label: "60 秒" },
-        { value: 120, label: "120 秒" },
-        { value: 180, label: "180 秒" }
-      ]
-    };
+    // 放題競速：固定題數
+    const COUNT_OPTIONS = [
+      { value: 20, label: "20 題" },
+      { value: 40, label: "40 題" },
+      { value: 60, label: "60 題" }
+    ];
+
+    // 限時挑戰：Lv.1 ~ Lv.10 關卡曲線（題數 + 限制時間）
+    const TIME_STAGES = [
+      { level: 1,  label: "Lv.1",  count: 15, time: 45 },
+      { level: 2,  label: "Lv.2",  count: 20, time: 52 },
+      { level: 3,  label: "Lv.3",  count: 25, time: 55 },
+      { level: 4,  label: "Lv.4",  count: 30, time: 60 },
+      { level: 5,  label: "Lv.5",  count: 35, time: 65 },
+      { level: 6,  label: "Lv.6",  count: 40, time: 68 },
+      { level: 7,  label: "Lv.7",  count: 45, time: 72 },
+      { level: 8,  label: "Lv.8",  count: 50, time: 75 },
+      { level: 9,  label: "Lv.9",  count: 55, time: 77 },
+      { level: 10, label: "Lv.10", count: 60, time: 78 }
+    ];
 
     let vocab = [];
     let records = { count: {}, time: {} };
     let config = {
-      mode: "count",
-      countTarget: 100,
-      timeTarget: 60,
+      mode: "time",           // 預設停在左邊：限時挑戰
+      countTarget: 40,        // 放題競速預設 40 題
+      timeLevel: 1,           // 限時挑戰預設 Lv.1
       displayMode: "reading", // 預設：僅顯示讀音
       sfxEnabled: true,       // 按鈕與配對音效
       bgPulseEnabled: true,   // 隨時間變化的背景節拍音
@@ -640,7 +676,6 @@
     }
 
     function sfxMatch(streak) {
-      // 五聲音階隨連擊微幅升調（上限 C6），清脆悅耳
       const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
       const base = scale[Math.min(scale.length - 1, Math.max(0, (streak - 1) % scale.length))];
       playTone(base, 0.09, "triangle", 0.09, 0);
@@ -683,11 +718,16 @@
       try {
         const r = localStorage.getItem(STORAGE_RECORDS);
         records = r ? JSON.parse(r) : { count: {}, time: {} };
+        if (!records.count) records.count = {};
+        if (!records.time) records.time = {};
       } catch { records = { count: {}, time: {} }; }
 
       try {
         const c = localStorage.getItem(STORAGE_CONFIG);
         if (c) config = { ...config, ...JSON.parse(c) };
+        if (!["time", "count"].includes(config.mode)) config.mode = "time";
+        if (![20, 40, 60].includes(config.countTarget)) config.countTarget = 40;
+        if (!TIME_STAGES.some(s => s.level === config.timeLevel)) config.timeLevel = 1;
         if (!["reading", "furigana", "kanji"].includes(config.displayMode)) {
           config.displayMode = "reading";
         }
@@ -785,6 +825,14 @@
     // ==========================================
     // 工具函式與顯示模式
     // ==========================================
+    function getStage(level) {
+      return TIME_STAGES.find(s => s.level === level) || TIME_STAGES[0];
+    }
+
+    function getRecordKey(mode, val) {
+      return mode === "time" ? `lv${val}` : String(val);
+    }
+
     function shuffle(arr) {
       const a = [...arr];
       for (let i = a.length - 1; i > 0; i--) {
@@ -850,10 +898,6 @@
       });
     }
 
-    function currentTargetValue() {
-      return config.mode === "count" ? config.countTarget : config.timeTarget;
-    }
-
     function renderHome() {
       showScreen("screenHome");
       $("bankCountLabel").textContent = `目前字庫：${vocab.length} 個單字`;
@@ -861,49 +905,83 @@
       $("progressFill").style.width = "0%";
       $("progressLabel").textContent = "準備開始";
       $("timerPill").classList.remove("urgent");
-      $("timerText").textContent = config.mode === "count" ? "0:00.0" : formatCountdown(config.timeTarget);
 
       document.querySelectorAll("#modeGroup .seg-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.mode === config.mode);
       });
 
       const tg = $("targetGroup");
+      const spec = $("stageSpec");
       tg.innerHTML = "";
-      const activeVal = currentTargetValue();
-      MODE_OPTIONS[config.mode].forEach(opt => {
-        const b = document.createElement("button");
-        b.className = "seg-btn" + (opt.value === activeVal ? " active" : "");
-        b.textContent = opt.label;
-        b.onclick = () => {
-          sfxTap();
-          if (config.mode === "count") config.countTarget = opt.value;
-          else config.timeTarget = opt.value;
-          saveConfig();
-          renderHome();
-        };
-        tg.appendChild(b);
-      });
 
-      const title = config.mode === "count"
-        ? `🏆 固定 ${activeVal} 題最快紀錄`
-        : `🏆 限時 ${activeVal} 秒最高配對`;
-      $("rankTitle").textContent = title;
-      renderRankList($("homeRankList"), config.mode, activeVal);
+      if (config.mode === "time") {
+        tg.className = "seg-group five";
+        const curStage = getStage(config.timeLevel);
+        $("timerText").textContent = formatCountdown(curStage.time);
+
+        TIME_STAGES.forEach(st => {
+          const b = document.createElement("button");
+          b.className = "seg-btn" + (st.level === curStage.level ? " active" : "");
+          b.textContent = st.label;
+          b.onclick = () => {
+            sfxTap();
+            config.timeLevel = st.level;
+            saveConfig();
+            renderHome();
+          };
+          tg.appendChild(b);
+        });
+
+        const avg = (curStage.time / curStage.count).toFixed(2);
+        spec.textContent = `${curStage.label}：限時 ${curStage.time} 秒內完成 ${curStage.count} 題（平均 ${avg} 秒／題）`;
+        spec.classList.remove("hidden");
+
+        $("rankTitle").textContent = `🏆 限時挑戰 ${curStage.label} 排行榜`;
+        renderRankList($("homeRankList"), "time", curStage.level);
+      } else {
+        tg.className = "seg-group three";
+        spec.classList.add("hidden");
+        $("timerText").textContent = "0:00.0";
+
+        COUNT_OPTIONS.forEach(opt => {
+          const b = document.createElement("button");
+          b.className = "seg-btn" + (opt.value === config.countTarget ? " active" : "");
+          b.textContent = opt.label;
+          b.onclick = () => {
+            sfxTap();
+            config.countTarget = opt.value;
+            saveConfig();
+            renderHome();
+          };
+          tg.appendChild(b);
+        });
+
+        $("rankTitle").textContent = `🏆 放題競速 ${config.countTarget} 題排行榜`;
+        renderRankList($("homeRankList"), "count", config.countTarget);
+      }
     }
 
     function renderRankList(container, mode, targetVal) {
-      const list = (records[mode] && records[mode][targetVal]) || [];
+      const key = getRecordKey(mode, targetVal);
+      const list = (records[mode] && records[mode][key]) || [];
       if (!list.length) {
         container.innerHTML = `<div class="hint-text" style="text-align:center; padding:10px 0;">尚無紀錄，快來挑戰第一筆成績！</div>`;
         return;
       }
       container.innerHTML = list.slice(0, 8).map((rec, idx) => {
-        const main = mode === "count" ? formatTimeMs(rec.timeMs) : `${rec.score} 組`;
+        let mainHtml = "";
+        if (mode === "count") {
+          mainHtml = `<span>${formatTimeMs(rec.timeMs)}</span>`;
+        } else if (rec.cleared) {
+          mainHtml = `<span>${formatTimeMs(rec.timeMs)}</span><span class="status-tag pass">過關</span>`;
+        } else {
+          mainHtml = `<span>${rec.score}/${rec.targetCount || getStage(targetVal).count} 題</span><span class="status-tag fail">超時</span>`;
+        }
         return `
-          <div class="rank-item ${idx === 0 ? "top1" : ""}">
+          <div class="rank-item ${idx === 0 && (mode === "count" || rec.cleared) ? "top1" : ""}">
             <div class="rank-left">
               <span class="rank-num">${idx + 1}</span>
-              <span>${main}</span>
+              ${mainHtml}
             </div>
             <div class="rank-meta">
               準確率 ${rec.accuracy}% ・ 連擊 ${rec.maxStreak}<br/>
@@ -956,9 +1034,14 @@
       sfxTap();
 
       const now = performance.now();
+      const isTime = config.mode === "time";
+      const stage = isTime ? getStage(config.timeLevel) : null;
+
       game = {
         mode: config.mode,
-        target: currentTargetValue(),
+        level: isTime ? stage.level : null,
+        target: isTime ? stage.count : config.countTarget,
+        timeLimit: isTime ? stage.time : null,
         pool: shuffle(vocab),
         matchedTotal: 0,
         attempts: 0,
@@ -975,6 +1058,7 @@
         transitioning: false
       };
 
+      $("playTitle").textContent = isTime ? `限時挑戰 ${stage.label}` : `放題競速 ${game.target} 題`;
       showScreen("screenPlay");
       $("timerPill").classList.remove("urgent");
       updateHud();
@@ -986,13 +1070,9 @@
       $("streakBadge").textContent = `● 連擊次數：${game.streak}`;
       $("streakBadge").classList.toggle("hot", game.streak >= 10);
 
-      if (game.mode === "count") {
-        const pct = Math.min(100, (game.matchedTotal / game.target) * 100);
-        $("progressFill").style.width = `${pct}%`;
-        $("progressLabel").textContent = `${game.matchedTotal} / ${game.target}`;
-      } else {
-        $("progressLabel").textContent = `已配對 ${game.matchedTotal} 組`;
-      }
+      const pct = Math.min(100, (game.matchedTotal / game.target) * 100);
+      $("progressFill").style.width = `${pct}%`;
+      $("progressLabel").textContent = `${game.matchedTotal} / ${game.target}`;
     }
 
     function loadNextPage() {
@@ -1094,8 +1174,8 @@
         btnR.classList.add("just-matched", "matched");
         updateHud();
 
-        if (game.mode === "count" && game.matchedTotal >= game.target) {
-          finishGame();
+        if (game.matchedTotal >= game.target) {
+          finishGame(false, true);
           return;
         }
 
@@ -1134,7 +1214,6 @@
         const nowMs = performance.now();
         const elapsedMs = nowMs - game.startTime;
 
-        // 隨時間／進度變化的背景節拍音效
         let intervalMs = 1000;
         let pulseFreq = 330;
         let urgentPulse = false;
@@ -1145,10 +1224,8 @@
           if (pct >= 0.8) { intervalMs = 430; pulseFreq = 490; urgentPulse = true; }
           else if (pct >= 0.45) { intervalMs = 680; pulseFreq = 400; }
         } else {
-          const remainSec = game.target - elapsedMs / 1000;
+          const remainSec = game.timeLimit - elapsedMs / 1000;
           $("timerText").textContent = formatCountdown(remainSec);
-          const pct = Math.max(0, (remainSec / game.target) * 100);
-          $("progressFill").style.width = `${pct}%`;
           if (remainSec <= 10) {
             $("timerPill").classList.add("urgent");
             intervalMs = 380;
@@ -1159,7 +1236,7 @@
             pulseFreq = 410;
           }
           if (remainSec <= 0) {
-            finishGame();
+            finishGame(false, false);
             return;
           }
         }
@@ -1174,7 +1251,7 @@
       timerRaf = requestAnimationFrame(tick);
     }
 
-    function finishGame(aborted = false) {
+    function finishGame(aborted = false, cleared = true) {
       if (!game || game.ended) return;
       game.ended = true;
       cancelAnimationFrame(timerRaf);
@@ -1184,59 +1261,84 @@
         return;
       }
 
-      sfxWin();
-
       const elapsedMs = Math.round(performance.now() - game.startTime);
+      const isTime = game.mode === "time";
+      const remainMs = isTime ? Math.max(0, game.timeLimit * 1000 - elapsedMs) : 0;
+
+      if (isTime && !cleared) sfxWrong();
+      else sfxWin();
+
       const accuracy = game.attempts > 0
         ? Math.round((game.correctAttempts / game.attempts) * 100)
         : 100;
       const now = new Date();
       const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
-      if (game.mode === "count") {
+      if (isTime) {
+        $("timerText").textContent = cleared ? formatCountdown(remainMs / 1000) : "0:00";
+        $("progressFill").style.width = `${Math.min(100, (game.matchedTotal / game.target) * 100)}%`;
+      } else {
         $("timerText").textContent = formatTimeMs(elapsedMs);
         $("progressFill").style.width = "100%";
-      } else {
-        $("timerText").textContent = "0:00";
-        $("progressFill").style.width = "0%";
       }
 
       const entry = {
         timeMs: elapsedMs,
         score: game.matchedTotal,
+        targetCount: game.target,
+        cleared: isTime ? cleared : true,
         accuracy,
         maxStreak: game.maxStreak,
         date: dateStr
       };
 
+      const targetVal = isTime ? game.level : game.target;
+      const recKey = getRecordKey(game.mode, targetVal);
       const modeBucket = records[game.mode] || (records[game.mode] = {});
-      const list = modeBucket[game.target] || (modeBucket[game.target] = []);
+      const list = modeBucket[recKey] || (modeBucket[recKey] = []);
       const prevBest = list[0];
       list.push(entry);
 
       if (game.mode === "count") {
         list.sort((a, b) => a.timeMs - b.timeMs || b.accuracy - a.accuracy);
       } else {
-        list.sort((a, b) => b.score - a.score || b.accuracy - a.accuracy || b.maxStreak - a.maxStreak);
+        list.sort((a, b) => {
+          if (!!a.cleared !== !!b.cleared) return a.cleared ? -1 : 1;
+          if (a.cleared) return a.timeMs - b.timeMs || b.accuracy - a.accuracy;
+          return b.score - a.score || b.accuracy - a.accuracy || b.maxStreak - a.maxStreak;
+        });
       }
-      modeBucket[game.target] = list.slice(0, 20);
+      modeBucket[recKey] = list.slice(0, 20);
       saveRecords();
 
-      const isPB = !prevBest || (
-        game.mode === "count" ? elapsedMs < prevBest.timeMs : game.matchedTotal > prevBest.score
-      );
+      let isPB = false;
+      if (game.mode === "count") {
+        isPB = !prevBest || elapsedMs < prevBest.timeMs;
+      } else if (cleared) {
+        isPB = !prevBest || !prevBest.cleared || elapsedMs < prevBest.timeMs;
+      }
 
       showScreen("screenResult");
       $("resPbTag").classList.toggle("hidden", !isPB);
-      if (game.mode === "count") {
-        $("resSubTitle").textContent = `完成 ${game.target} 組配對用時`;
-        $("resMainNum").textContent = formatTimeMs(elapsedMs);
+
+      if (isTime) {
+        const stLabel = `Lv.${game.level}`;
+        if (cleared) {
+          $("resSubTitle").textContent = `限時挑戰 ${stLabel} 通關！（剩餘 ${(remainMs / 1000).toFixed(1)} 秒）`;
+          $("resMainNum").textContent = formatTimeMs(elapsedMs);
+        } else {
+          $("resSubTitle").textContent = `限時挑戰 ${stLabel} 時間到（限時 ${game.timeLimit} 秒）`;
+          $("resMainNum").textContent = `${game.matchedTotal} / ${game.target} 題`;
+        }
+        $("resRankTitle").textContent = `🏆 限時挑戰 ${stLabel} 排行榜`;
       } else {
-        $("resSubTitle").textContent = `限時 ${game.target} 秒共配對`;
-        $("resMainNum").textContent = `${game.matchedTotal} 組`;
+        $("resSubTitle").textContent = `放題競速完成 ${game.target} 題用時`;
+        $("resMainNum").textContent = formatTimeMs(elapsedMs);
+        $("resRankTitle").textContent = `🏆 放題競速 ${game.target} 題排行榜`;
       }
+
       $("resDetails").textContent = `準確率 ${accuracy}% ・ 最高連擊 ${game.maxStreak}`;
-      renderRankList($("resRankList"), game.mode, game.target);
+      renderRankList($("resRankList"), game.mode, targetVal);
 
       const mistakes = Array.from(game.mistakes.values());
       $("resMistakesBox").classList.toggle("hidden", mistakes.length === 0);
