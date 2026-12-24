@@ -246,7 +246,7 @@
       padding: 6px 2px 16px 2px;
       display: flex;
       flex-direction: column;
-      gap: 13px;
+      gap: 12px;
     }
     .hidden { display: none !important; }
 
@@ -254,13 +254,92 @@
       background: var(--bg-dark);
       border: 1.5px solid var(--card-border);
       border-radius: 16px;
-      padding: 14px;
+      padding: 13px 14px;
     }
     .card-box h3 {
-      margin: 0 0 10px 0;
-      font-size: 15px;
+      margin: 0 0 9px 0;
+      font-size: 14.5px;
       color: var(--text-sub);
       font-weight: 700;
+    }
+
+    /* 練習範圍卡片（本批 100 字 / 全字庫練習） */
+    .batch-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .batch-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .mini-btn {
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mini-btn:active { transform: scale(0.96); }
+    .batch-bar {
+      height: 8px;
+      background: var(--track);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0 8px 0;
+    }
+    .batch-bar > div {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--ok), #A6EC9E);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+    .batch-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+    .weak-pill {
+      color: #FFD166;
+      font-weight: 700;
+    }
+    .grad-banner {
+      margin-top: 10px;
+      padding: 10px 11px;
+      border-radius: 12px;
+      background: rgba(233, 185, 73, 0.16);
+      border: 1.5px solid rgba(233, 185, 73, 0.65);
+      color: #FFE7A0;
+      font-size: 12.5px;
+      line-height: 1.5;
+      font-weight: 600;
+    }
+    .grad-banner.full {
+      background: rgba(108, 203, 96, 0.16);
+      border-color: rgba(108, 203, 96, 0.65);
+      color: #CCF5C6;
+    }
+    .grad-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .grad-hint-line {
+      margin-top: 7px;
+      font-size: 11.5px;
+      color: var(--text-sub);
+      opacity: 0.9;
     }
 
     .seg-group {
@@ -270,6 +349,10 @@
     }
     .seg-group.three {
       grid-template-columns: repeat(3, 1fr);
+    }
+    .seg-group.compact .seg-btn {
+      padding: 8px 6px;
+      font-size: 13px;
     }
     .seg-btn {
       padding: 10px 6px;
@@ -573,9 +656,28 @@
           <button class="icon-btn" id="btnSyncNow" title="立即從雲端更新字庫" style="width:auto; padding:0 10px; font-size:13px;">🔄 同步字庫</button>
         </div>
         <div class="stats-row" style="margin-top:8px;">
-          <span id="bankCountLabel">詞庫載入中...</span>
+          <span id="bankCountLabel">總字庫載入中...</span>
           <span class="sync-pill" id="syncBadge">檢查雲端中…</span>
         </div>
+      </div>
+
+      <!-- 練習範圍卡片：固定 100 字 / 全字庫練習 -->
+      <div class="card-box" id="batchCard">
+        <div class="seg-group compact" id="batchScopeGroup" style="margin-bottom:10px;">
+          <button class="seg-btn active" data-scope="batch">📦 本批 100 字</button>
+          <button class="seg-btn" data-scope="all">🌐 全字庫練習</button>
+        </div>
+        <div class="batch-header">
+          <span class="batch-title" id="batchTitle">📦 本批練習：100 字</span>
+          <button class="mini-btn" id="btnRedrawBatch">🔄 重選 100 字</button>
+        </div>
+        <div class="batch-bar"><div id="batchProgressBar"></div></div>
+        <div class="batch-meta">
+          <span id="batchSeenText">已練過：0 / 100 字</span>
+          <span class="weak-pill" id="batchWeakText">自動弱字加權中</span>
+        </div>
+        <div class="grad-hint-line" id="batchGradHint">畢業指標：已練 ≥ 90 字・限時通關 Lv.10+ 且準確率 ≥ 95%</div>
+        <div class="grad-banner hidden" id="batchGradBanner"></div>
       </div>
 
       <div class="card-box">
@@ -621,20 +723,16 @@
     <!-- 畫面 3A：超時挑戰失敗＋鼓勵畫面 -->
     <div class="panel hidden" id="screenFail">
       <div class="card-box fail-card">
-        <!-- 純內嵌 SVG 插圖（零外部流量、離線可用） -->
         <svg class="fail-art" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <circle cx="60" cy="62" r="46" fill="#445726" stroke="#6E8644" stroke-width="3" />
           <path d="M28 84 Q60 104 92 84" fill="none" stroke="#5E7339" stroke-width="3" stroke-linecap="round"/>
-          <!-- 小苗 -->
           <path d="M60 72 C60 55 58 44 60 36" stroke="#7AD66E" stroke-width="5" stroke-linecap="round" fill="none"/>
           <path d="M60 44 C45 42 38 30 43 22 C52 21 60 31 60 44 Z" fill="#6CCB60"/>
           <path d="M60 49 C74 44 83 34 79 25 C70 25 61 35 60 49 Z" fill="#89E27D"/>
-          <!-- 花盆/鬧鐘造型底座 -->
           <rect x="38" y="68" width="44" height="24" rx="10" fill="#EA6D3A" stroke="#FFBC9F" stroke-width="2"/>
           <circle cx="51" cy="79" r="2.8" fill="#2A1A10"/>
           <circle cx="69" cy="79" r="2.8" fill="#2A1A10"/>
           <path d="M55 85 Q60 89 65 85" stroke="#2A1A10" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-          <!-- 星星點綴 -->
           <circle cx="25" cy="36" r="3.5" fill="#FFD166"/>
           <circle cx="95" cy="40" r="2.8" fill="#FFD166"/>
           <circle cx="90" cy="24" r="2" fill="#FFF3C4"/>
@@ -674,6 +772,8 @@
         <div class="num" id="resMainNum">--</div>
         <div style="font-size:13px; color:var(--text-sub);" id="resDetails">--</div>
       </div>
+
+      <div class="grad-banner hidden" id="resGradBanner" style="margin-top:0;"></div>
 
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
         <button class="primary-btn" id="btnNextOrRetry" style="font-size:15px; padding:13px 8px;">下一關</button>
@@ -725,6 +825,7 @@
           <button class="seg-btn" data-disp="furigana">漢字＋注音</button>
           <button class="seg-btn" data-disp="kanji">僅顯示漢字</button>
         </div>
+        <div class="hint-text" style="margin-top:8px;">外來語（片假名）與純平假名等不含漢字的單字，在所有模式下皆會保留原字形（例如 <b>デパート</b> 不會轉成 でぱーと）。</div>
       </div>
 
       <div class="card-box">
@@ -742,7 +843,8 @@
       <div class="card-box">
         <h3>🗑️ 紀錄管理</h3>
         <div style="display:flex; flex-direction:column; gap:8px;">
-          <button class="secondary-btn" id="btnClearStageProgressSetting" style="color:#FFD7C4;">↺ 清除目前字庫破關進度（從 Lv.1 重來）</button>
+          <button class="secondary-btn" id="btnRedrawBatchSetting" style="color:#FFE7A0;">🔄 重新選取 100 字（進度歸零）</button>
+          <button class="secondary-btn" id="btnClearStageProgressSetting" style="color:#FFD7C4;">↺ 清除目前破關進度（從 Lv.1 重來）</button>
           <button class="secondary-btn" id="btnClearRecords" style="color:#FF9E9E;">清除所有排行榜紀錄</button>
         </div>
       </div>
@@ -751,27 +853,32 @@
 
   <script>
     // ==========================================
-    // ★ 預設雲端字庫 GIST_ID
+    // ★ 預設雲端字庫 GIST_ID 與批次常數
     // ==========================================
     const DEFAULT_REMOTE_SOURCE = "baef9224f347633093f4a4b32a96cf12";
+    const BATCH_SIZE = 100;
+    const GRAD_MIN_LEVEL = 10;
+    const GRAD_MIN_ACC = 95;
+    const GRAD_MIN_COVERAGE = 0.9;
 
     const DEFAULT_VOCAB = [
-      { word: "姉", reading: "あね", meaning: "姐姐" },
-      { word: "三つ", reading: "みっつ", meaning: "三個" },
-      { word: "雪", reading: "ゆき", meaning: "下雪" },
-      { word: "テニス", reading: "", meaning: "網球" },
-      { word: "秋", reading: "あき", meaning: "秋天" },
-      { word: "明日", reading: "あした", meaning: "明天" },
-      { word: "合図", reading: "あいず", meaning: "暗號" },
-      { word: "約束", reading: "やくそく", meaning: "約定" },
-      { word: "準備", reading: "じゅんび", meaning: "準備" },
-      { word: "図書館", reading: "としょかん", meaning: "圖書館" }
+      { key: "姉", word: "姉", reading: "あね", meaning: "姐姐" },
+      { key: "三つ", word: "三つ", reading: "みっつ", meaning: "三個" },
+      { key: "雪", word: "雪", reading: "ゆき", meaning: "下雪" },
+      { key: "テニス", word: "テニス", reading: "てにす", meaning: "網球" },
+      { key: "秋", word: "秋", reading: "あき", meaning: "秋天" },
+      { key: "明日", word: "明日", reading: "あした", meaning: "明天" },
+      { key: "合図", word: "合図", reading: "あいず", meaning: "暗號" },
+      { key: "約束", word: "約束", reading: "やくそく", meaning: "約定" },
+      { key: "準備", word: "準備", reading: "じゅんび", meaning: "準備" },
+      { key: "図書館", word: "図書館", reading: "としょかん", meaning: "圖書館" }
     ];
 
     const STORAGE_VOCAB = "jp_match_vocab_v1";
     const STORAGE_RECORDS = "jp_match_records_v1";
     const STORAGE_CONFIG = "jp_match_config_v1";
     const STORAGE_PROGRESS = "jp_match_progress_v1";
+    const STORAGE_BATCH = "jp_match_batch_v1";
 
     // 放題競速：固定題數
     const COUNT_OPTIONS = [
@@ -809,20 +916,22 @@
       if (emptyCount >= 5) return 80;
       if (emptyCount === 4) return 220;
       if (emptyCount === 3) return 400;
-      return 660; // emptyCount === 2
+      return 660;
     }
 
     let vocab = [];
     let records = { count: {}, time: {} };
-    let progressMap = {}; // { [bankKey]: { maxClearedLevel: 0 } }
+    let progressMap = {}; // { [scopeKey]: { maxClearedLevel: 0 } }
+    let batchMap = {};    // { [scopeKey]: { keys: [], stats: {}, graduation: { readingCleared, kanjiCleared }, createdAt } }
     let config = {
       mode: "time",
+      batchScope: "batch", // "batch" (固定 100 字) | "all" (全字庫練習)
       countTarget: 40,
       displayMode: "reading",
       sfxEnabled: true,
       bgPulseEnabled: true,
       remoteSource: DEFAULT_REMOTE_SOURCE,
-      vocabOrigin: "default" // "default" | "remote" | "manual"
+      vocabOrigin: "default"
     };
     let syncStateText = "本機快取";
     let selectedStageLevel = 1;
@@ -844,13 +953,9 @@
           const Ctx = window.AudioContext || window.webkitAudioContext;
           if (Ctx) audioCtx = new Ctx();
         }
-        if (audioCtx && audioCtx.state === "suspended") {
-          audioCtx.resume();
-        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
         return audioCtx;
-      } catch {
-        return null;
-      }
+      } catch { return null; }
     }
 
     function playTone(freq, duration, type = "sine", vol = 0.08, delay = 0, endFreq = null) {
@@ -907,8 +1012,24 @@
     }
 
     // ==========================================
-    // 字庫識別 Key 與破關進度儲存
+    // 字庫識別、練習範圍（本批 100 字 / 全字庫）與批次管理
     // ==========================================
+    function isFullScope() {
+      return config.batchScope === "all";
+    }
+
+    function getItemKey(item) {
+      return String((item && (item.key || item.word)) || "").trim();
+    }
+
+    function normalizeVocabItem(x) {
+      const word = String(x.word || "").trim();
+      const reading = String(x.reading || "").trim();
+      const meaning = String(x.meaning || "").trim();
+      const key = String(x.key || word).trim();
+      return { key, word, reading, meaning };
+    }
+
     function hashString(str) {
       let h = 2166136261;
       for (let i = 0; i < str.length; i++) {
@@ -930,14 +1051,181 @@
         return "remote:" + extractGistOrUrlKey(config.remoteSource);
       }
       if (config.vocabOrigin === "manual") {
-        const sig = vocab.map(x => `${x.word}|${x.meaning}`).sort().join("\n");
+        const sig = vocab.map(x => `${getItemKey(x)}|${x.meaning}`).sort().join("\n");
         return "manual:" + hashString(sig);
       }
       return "default";
     }
 
+    // 兩種範圍各自保存獨立的弱字統計、畢業狀態與 20 關破關進度
+    function getScopeStoreKey() {
+      const bankKey = getCurrentBankKey();
+      return isFullScope() ? bankKey + "::all" : bankKey;
+    }
+
+    function buildVocabIndex() {
+      const map = new Map();
+      for (const item of vocab) {
+        const k = getItemKey(item);
+        if (k && !map.has(k)) map.set(k, item);
+      }
+      return map;
+    }
+
+    function createFreshBatch(storeKey) {
+      const uniq = Array.from(buildVocabIndex().values());
+      const picked = isFullScope()
+        ? uniq
+        : shuffle(uniq).slice(0, Math.min(BATCH_SIZE, uniq.length));
+      const batch = {
+        keys: picked.map(getItemKey),
+        stats: {},
+        graduation: { readingCleared: false, kanjiCleared: false },
+        createdAt: Date.now()
+      };
+      batchMap[storeKey] = batch;
+      saveBatchMap();
+      return batch;
+    }
+
+    function ensureCurrentBatch() {
+      const storeKey = getScopeStoreKey();
+      const index = buildVocabIndex();
+      let batch = batchMap[storeKey];
+
+      if (isFullScope()) {
+        if (!batch || typeof batch !== "object") {
+          return createFreshBatch(storeKey);
+        }
+        if (!batch.stats || typeof batch.stats !== "object") batch.stats = {};
+        if (!batch.graduation || typeof batch.graduation !== "object") {
+          batch.graduation = { readingCleared: false, kanjiCleared: false };
+        }
+        // 全字庫模式：自動跟隨最新總字庫，並保留原有弱字與已練統計
+        batch.keys = Array.from(index.keys());
+        return batch;
+      }
+
+      if (!batch || !Array.isArray(batch.keys) || batch.keys.length === 0) {
+        return createFreshBatch(storeKey);
+      }
+
+      if (!batch.stats || typeof batch.stats !== "object") batch.stats = {};
+      if (!batch.graduation || typeof batch.graduation !== "object") {
+        batch.graduation = { readingCleared: false, kanjiCleared: false };
+      }
+
+      const validKeys = [];
+      const seen = new Set();
+      for (const k of batch.keys) {
+        if (index.has(k) && !seen.has(k)) {
+          seen.add(k);
+          validKeys.push(k);
+        }
+      }
+
+      // 若整個字庫被替換掉，重新抽一批；若原本不足 100 字（如舊快取），自動補滿
+      const targetSize = Math.min(BATCH_SIZE, index.size);
+      if (validKeys.length < Math.min(5, index.size)) {
+        return createFreshBatch(storeKey);
+      }
+      if (validKeys.length < targetSize) {
+        const remaining = shuffle(
+          Array.from(index.keys()).filter(k => !seen.has(k))
+        );
+        const need = targetSize - validKeys.length;
+        for (let i = 0; i < Math.min(need, remaining.length); i++) {
+          validKeys.push(remaining[i]);
+        }
+        batch.keys = validKeys;
+        saveBatchMap();
+      } else if (validKeys.length !== batch.keys.length) {
+        batch.keys = validKeys;
+        saveBatchMap();
+      }
+      return batch;
+    }
+
+    function getActiveBatchItems() {
+      const index = buildVocabIndex();
+      if (isFullScope()) {
+        return Array.from(index.values());
+      }
+      const batch = ensureCurrentBatch();
+      const items = [];
+      for (const k of batch.keys) {
+        const it = index.get(k);
+        if (it) items.push(it);
+      }
+      return items;
+    }
+
+    function getItemStat(batch, key) {
+      if (!batch.stats[key]) {
+        batch.stats[key] = { seen: 0, weakScore: 0, errors: 0, slowCount: 0, fastStreak: 0 };
+      }
+      return batch.stats[key];
+    }
+
+    function getBatchSummary() {
+      const batch = ensureCurrentBatch();
+      const items = getActiveBatchItems();
+      const total = items.length;
+      const requiredSeen = Math.ceil(total * GRAD_MIN_COVERAGE);
+      let seenCount = 0;
+      let weakCount = 0;
+      let hasAnyKanji = false;
+
+      for (const item of items) {
+        if (hasKanji(item.word)) hasAnyKanji = true;
+        const st = batch.stats[getItemKey(item)];
+        if (st && st.seen > 0) seenCount++;
+        if (st && st.weakScore > 0) weakCount++;
+      }
+
+      return {
+        batch,
+        items,
+        total,
+        seenCount,
+        weakCount,
+        requiredSeen,
+        hasAnyKanji,
+        readingCleared: !!batch.graduation.readingCleared,
+        kanjiCleared: !!batch.graduation.kanjiCleared,
+        fullyGraduated: !!batch.graduation.kanjiCleared || (!hasAnyKanji && !!batch.graduation.readingCleared)
+      };
+    }
+
+    function redrawBatchWithConfirm() {
+      const totalVocab = buildVocabIndex().size;
+      const full = isFullScope();
+      let msg;
+      if (full) {
+        msg = `確定要重置「全字庫練習（${totalVocab} 字）」嗎？\n\n・將清除全字庫模式的弱字與畢業紀錄\n・全字庫的 20 關最高破關進度會歸零，從 Lv.1 重新開始\n（不會影響「本批 100 字」的進度、排行榜與總字庫）`;
+      } else if (totalVocab > BATCH_SIZE) {
+        msg = `確定要重新隨機選取 ${BATCH_SIZE} 字嗎？\n\n・將清除本批的弱字與畢業紀錄\n・本批的 20 關最高破關進度會歸零，從 Lv.1 重新開始\n（不會影響「全字庫練習」進度、排行榜與總字庫）`;
+      } else {
+        msg = `目前總字庫共 ${totalVocab} 字（全部納入）。\n確定要重置本批紀錄，並將破關進度歸零從 Lv.1 開始嗎？`;
+      }
+
+      if (!confirm(msg)) return;
+      const storeKey = getScopeStoreKey();
+      createFreshBatch(storeKey);
+      delete progressMap[storeKey];
+      saveProgress();
+      selectedStageLevel = 1;
+      if (!$("screenSettings").classList.contains("hidden")) {
+        showScreen("screenHome");
+      }
+      renderHome();
+    }
+
+    // ==========================================
+    // 20 關破關進度儲存（依練習範圍獨立保存）
+    // ==========================================
     function getMaxClearedLevel() {
-      const key = getCurrentBankKey();
+      const key = getScopeStoreKey();
       const rec = progressMap[key];
       return rec && typeof rec.maxClearedLevel === "number"
         ? Math.max(0, Math.min(TIME_STAGES.length, rec.maxClearedLevel))
@@ -945,12 +1233,11 @@
     }
 
     function getDefaultNextLevel() {
-      const maxCleared = getMaxClearedLevel();
-      return Math.min(TIME_STAGES.length, maxCleared + 1);
+      return Math.min(TIME_STAGES.length, getMaxClearedLevel() + 1);
     }
 
     function recordStageCleared(level) {
-      const key = getCurrentBankKey();
+      const key = getScopeStoreKey();
       if (!progressMap[key]) progressMap[key] = { maxClearedLevel: 0 };
       if (level > progressMap[key].maxClearedLevel) {
         progressMap[key].maxClearedLevel = level;
@@ -961,12 +1248,12 @@
     function resetCurrentBankProgress() {
       const maxCleared = getMaxClearedLevel();
       if (maxCleared === 0) {
-        alert("目前字庫尚未有破關紀錄，已經在 Lv.1囉！");
+        alert("目前破關進度已經在 Lv.1 囉！");
         return;
       }
-      if (confirm("確定要清除目前字庫的破關進度，從 Lv.1 重新開始嗎？\n（不會影響排行榜紀錄與單字庫）")) {
-        const key = getCurrentBankKey();
-        delete progressMap[key];
+      const label = isFullScope() ? "「全字庫練習」" : "「本批 100 字」";
+      if (confirm(`確定要清除${label}的破關進度，從 Lv.1 重新開始嗎？\n（會保留弱字統計、已練字數與排行榜紀錄）`)) {
+        delete progressMap[getScopeStoreKey()];
         saveProgress();
         selectedStageLevel = 1;
         renderHome();
@@ -979,8 +1266,11 @@
     function loadStorage() {
       try {
         const v = localStorage.getItem(STORAGE_VOCAB);
-        vocab = v ? JSON.parse(v) : [...DEFAULT_VOCAB];
-        if (!Array.isArray(vocab) || vocab.length < 5) vocab = [...DEFAULT_VOCAB];
+        const parsed = v ? JSON.parse(v) : [...DEFAULT_VOCAB];
+        vocab = Array.isArray(parsed) && parsed.length >= 5
+          ? parsed.map(normalizeVocabItem).filter(x => x.word && x.meaning)
+          : [...DEFAULT_VOCAB];
+        if (vocab.length < 5) vocab = [...DEFAULT_VOCAB];
       } catch { vocab = [...DEFAULT_VOCAB]; }
 
       try {
@@ -997,9 +1287,16 @@
       } catch { progressMap = {}; }
 
       try {
+        const b = localStorage.getItem(STORAGE_BATCH);
+        batchMap = b ? JSON.parse(b) : {};
+        if (!batchMap || typeof batchMap !== "object") batchMap = {};
+      } catch { batchMap = {}; }
+
+      try {
         const c = localStorage.getItem(STORAGE_CONFIG);
         if (c) config = { ...config, ...JSON.parse(c) };
         if (!["time", "count"].includes(config.mode)) config.mode = "time";
+        if (!["batch", "all"].includes(config.batchScope)) config.batchScope = "batch";
         if (![20, 40, 60].includes(config.countTarget)) config.countTarget = 40;
         if (!["reading", "furigana", "kanji"].includes(config.displayMode)) config.displayMode = "reading";
         if (typeof config.sfxEnabled !== "boolean") config.sfxEnabled = true;
@@ -1010,6 +1307,7 @@
         }
       } catch {}
 
+      ensureCurrentBatch();
       selectedStageLevel = getDefaultNextLevel();
       updateMuteIcon();
     }
@@ -1023,11 +1321,15 @@
     function saveProgress() {
       try { localStorage.setItem(STORAGE_PROGRESS, JSON.stringify(progressMap)); } catch {}
     }
+    function saveBatchMap() {
+      try { localStorage.setItem(STORAGE_BATCH, JSON.stringify(batchMap)); } catch {}
+    }
     function saveVocab(list, origin = config.vocabOrigin) {
-      vocab = list;
+      vocab = list.map(normalizeVocabItem).filter(x => x.word && x.meaning);
       config.vocabOrigin = origin;
       try { localStorage.setItem(STORAGE_VOCAB, JSON.stringify(vocab)); } catch {}
       saveConfig();
+      ensureCurrentBatch();
       selectedStageLevel = getDefaultNextLevel();
     }
 
@@ -1075,20 +1377,22 @@
 
         if (!Array.isArray(rawList) || rawList.length < 5) throw new Error("字庫內容不足 5 個單字");
 
-        const cleaned = rawList
-          .map(x => ({
-            word: String(x.word || "").trim(),
-            reading: String(x.reading || "").trim(),
-            meaning: String(x.meaning || "").trim()
-          }))
-          .filter(x => x.word && x.meaning);
-
+        const cleaned = rawList.map(normalizeVocabItem).filter(x => x.word && x.meaning);
         if (cleaned.length < 5) throw new Error("有效單字不足 5 筆");
 
         saveVocab(cleaned, "remote");
         syncStateText = `☁️ 已同步（${cleaned.length}字）`;
-        renderHome();
-        if (!silent) alert(`同步成功！已更新 ${cleaned.length} 個已學單字。`);
+        if (!$("screenPlay").classList.contains("hidden")) {
+          $("syncBadge").textContent = syncStateText;
+        } else {
+          renderHome();
+        }
+        if (!silent) {
+          const tail = isFullScope()
+            ? "（已自動納入全字庫練習）"
+            : "（目前練習中的 100 字批次不會被打亂）";
+          alert(`同步成功！總字庫已更新至 ${cleaned.length} 字。\n${tail}`);
+        }
         return true;
       } catch (err) {
         syncStateText = "⚠️ 離線快取中";
@@ -1099,7 +1403,7 @@
     }
 
     // ==========================================
-    // 工具函式與顯示模式
+    // 工具函式與日文顯示（外來語／非漢字保留 word）
     // ==========================================
     function getStage(level) {
       return TIME_STAGES.find(s => s.level === level) || TIME_STAGES[0];
@@ -1123,7 +1427,10 @@
     function hasKanji(s) { return /[\u4e00-\u9fff々]/.test(s || ""); }
 
     function getJapaneseDisplayText(item) {
-      return config.displayMode === "reading" ? (item.reading || item.word) : item.word;
+      if (config.displayMode === "reading" && hasKanji(item.word)) {
+        return item.reading || item.word;
+      }
+      return item.word;
     }
 
     function applyTextSizeClass(btn, text) {
@@ -1134,13 +1441,22 @@
     }
 
     function renderJapaneseHtml(item) {
-      if (config.displayMode === "reading") return escapeHtml(item.reading || item.word);
+      if (config.displayMode === "reading") {
+        return escapeHtml(hasKanji(item.word) ? (item.reading || item.word) : item.word);
+      }
       const w = escapeHtml(item.word);
       const r = escapeHtml(item.reading);
       if (config.displayMode === "furigana" && r && r !== item.word && hasKanji(item.word)) {
         return `<ruby>${w}<rt>${r}</rt></ruby>`;
       }
       return w;
+    }
+
+    function formatMistakeJapanese(m) {
+      if (hasKanji(m.word) && m.reading && m.reading !== m.word) {
+        return `${escapeHtml(m.reading)}（${escapeHtml(m.word)}）`;
+      }
+      return escapeHtml(m.word);
     }
 
     function formatTimeMs(ms) {
@@ -1165,15 +1481,98 @@
     }
 
     // ==========================================
+    // 畢業橫幅渲染
+    // ==========================================
+    function renderGraduationBanner(container, summary, compact = false) {
+      if (!summary.fullyGraduated && !summary.readingCleared) {
+        container.classList.add("hidden");
+        container.innerHTML = "";
+        return;
+      }
+
+      const full = isFullScope();
+      const scopeName = full ? "全字庫" : "本批";
+      const resetLabel = full ? "🔄 重置全字庫挑戰" : "🔄 換下一批 100 字";
+      const shortResetLabel = full ? "🔄 重置挑戰" : "🔄 換下一批";
+
+      container.classList.remove("hidden");
+      container.classList.toggle("full", summary.fullyGraduated);
+
+      if (summary.fullyGraduated) {
+        container.innerHTML = `
+          <div>👑 <b>${scopeName}已完全畢業！</b>（已練 ${summary.seenCount}/${summary.total} 字・限時 Lv.${GRAD_MIN_LEVEL}+ 且準確率 ≥ ${GRAD_MIN_ACC}%）</div>
+          ${compact ? "" : `<div class="grad-actions"><button class="mini-btn" id="btnGradRedraw_${container.id}" style="flex:1; background:rgba(108,203,96,0.22); border-color:#6CCB60;">${resetLabel}</button></div>`}
+        `;
+      } else {
+        container.innerHTML = `
+          <div>🎓 <b>讀音模式已達畢業標準！</b>可升階成「僅顯示漢字／漢字＋注音」繼續挑戰${full ? "全字庫" : `，或直接換下一批 ${summary.total} 字`}。</div>
+          <div class="grad-actions">
+            <button class="mini-btn" id="btnGradKanji_${container.id}" style="flex:1; background:rgba(233,185,73,0.22); border-color:#E9B949;">切換純漢字模式</button>
+            <button class="mini-btn" id="btnGradRedraw_${container.id}" style="flex:1;">${shortResetLabel}</button>
+          </div>
+        `;
+      }
+
+      const kanjiBtn = container.querySelector(`#btnGradKanji_${container.id}`);
+      if (kanjiBtn) {
+        kanjiBtn.onclick = () => {
+          sfxTap();
+          config.displayMode = "kanji";
+          saveConfig();
+          renderHome();
+        };
+      }
+      const redrawBtn = container.querySelector(`#btnGradRedraw_${container.id}`);
+      if (redrawBtn) {
+        redrawBtn.onclick = () => {
+          sfxTap();
+          redrawBatchWithConfirm();
+        };
+      }
+    }
+
+    // ==========================================
     // 首頁渲染
     // ==========================================
     function renderHome() {
       showScreen("screenHome");
-      $("bankCountLabel").textContent = `目前字庫：${vocab.length} 個單字`;
+      const totalVocab = buildVocabIndex().size;
+      const full = isFullScope();
+
+      $("bankCountLabel").textContent = `總字庫：${totalVocab} 個單字`;
       $("syncBadge").textContent = syncStateText;
       $("progressFill").style.width = "0%";
       $("progressLabel").textContent = "準備開始";
       $("timerPill").classList.remove("urgent");
+
+      // 練習範圍切換按鈕狀態
+      document.querySelectorAll("#batchScopeGroup .seg-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.scope === config.batchScope);
+      });
+
+      // 渲染本批 100 字 / 全字庫卡片
+      const summary = getBatchSummary();
+      const pct = summary.total > 0 ? Math.min(100, Math.round((summary.seenCount / summary.total) * 100)) : 0;
+
+      if (full) {
+        $("batchTitle").textContent = `🌐 全字庫練習：${summary.total} 字`;
+        $("btnRedrawBatch").textContent = "🔄 重置全字庫紀錄";
+        $("btnRedrawBatchSetting").textContent = "🔄 重置全字庫紀錄（進度歸零）";
+      } else {
+        $("batchTitle").textContent = `📦 本批練習：${summary.total} 字`;
+        $("btnRedrawBatch").textContent = totalVocab > BATCH_SIZE ? "🔄 重選 100 字" : "🔄 重置本批進度";
+        $("btnRedrawBatchSetting").textContent = totalVocab > BATCH_SIZE ? "🔄 重新選取 100 字（進度歸零）" : "🔄 重置本批紀錄（進度歸零）";
+      }
+
+      $("batchProgressBar").style.width = `${pct}%`;
+      $("batchSeenText").textContent = `已練過：${summary.seenCount} / ${summary.total} 字（${pct}%）`;
+      $("batchWeakText").textContent = summary.weakCount > 0
+        ? `🔥 待加強弱字：${summary.weakCount} 個（自動加權中）`
+        : "目前無弱字・均衡抽題中";
+
+      $("batchGradHint").classList.toggle("hidden", summary.fullyGraduated || summary.readingCleared);
+      $("batchGradHint").textContent = `畢業指標：已練 ${summary.seenCount}/${summary.requiredSeen} 字・限時通關 Lv.${GRAD_MIN_LEVEL}+ 且準確率 ≥ ${GRAD_MIN_ACC}%`;
+      renderGraduationBanner($("batchGradBanner"), summary, false);
 
       document.querySelectorAll("#modeGroup .seg-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.mode === config.mode);
@@ -1208,7 +1607,6 @@
           ? "🎉 已全破 20 關！"
           : `可挑戰至 Lv.${maxUnlocked}`;
 
-        // 主按鈕文字
         if (maxCleared === 0 && selectedStageLevel === 1) {
           $("btnStart").textContent = "從 Lv.1 開始挑戰";
         } else if (selectedStageLevel === maxCleared + 1 && maxCleared > 0) {
@@ -1219,7 +1617,6 @@
           $("btnStart").textContent = `🔁 挑戰 ${stage.label}`;
         }
 
-        // 20 關小按鈕網格
         const grid = $("stageGrid");
         grid.innerHTML = "";
         TIME_STAGES.forEach(s => {
@@ -1327,7 +1724,7 @@
     }
 
     // ==========================================
-    // 遊戲核心：原位消去＋累積 2 組再防作弊補位
+    // 遊戲核心：弱字加權抽題＋原位防作弊補位
     // ==========================================
     function clearGameTimers() {
       cancelAnimationFrame(timerRaf);
@@ -1339,8 +1736,10 @@
       }
     }
 
-    function drawDistinctPair() {
-      // 避開目前場上尚未消去卡片的 word / meaning / displayText
+    function pickWeightedBatchItem() {
+      const batch = game.batchRef;
+      const pool = game.batchItems;
+
       const usedWords = new Set();
       const usedMeanings = new Set();
       const usedDisplays = new Set();
@@ -1360,31 +1759,52 @@
         }
       }
 
-      if (game.pool.length < vocab.length) {
-        game.pool = game.pool.concat(shuffle(vocab));
+      const recentSet = new Set(game.recentKeys);
+      let candidates = pool.filter(it => {
+        const disp = getJapaneseDisplayText(it);
+        return !usedWords.has(it.word) && !usedMeanings.has(it.meaning) && !usedDisplays.has(disp);
+      });
+
+      const nonRecent = candidates.filter(it => !recentSet.has(getItemKey(it)));
+      if (nonRecent.length > 0) candidates = nonRecent;
+
+      if (candidates.length === 0) {
+        candidates = pool.filter(it => !usedWords.has(it.word));
+      }
+      if (candidates.length === 0) {
+        candidates = pool;
       }
 
-      // 先找完全不撞車的單字
-      for (let i = 0; i < game.pool.length; i++) {
-        const cand = game.pool[i];
-        const disp = getJapaneseDisplayText(cand);
-        if (!usedWords.has(cand.word) && !usedMeanings.has(cand.meaning) && !usedDisplays.has(disp)) {
-          game.pool.splice(i, 1);
-          return cand;
+      // 智慧加權：未見過優先補齊覆蓋度；弱字依 weakScore 提高出現機率
+      let totalWeight = 0;
+      const weights = candidates.map(it => {
+        const st = batch.stats[getItemKey(it)];
+        let w = 1;
+        if (!st || st.seen === 0) {
+          w = 3.5;
+        } else if (st.weakScore > 0) {
+          w = 1 + st.weakScore * 1.6;
+        }
+        totalWeight += w;
+        return w;
+      });
+
+      let r = Math.random() * totalWeight;
+      let chosen = candidates[candidates.length - 1];
+      for (let i = 0; i < candidates.length; i++) {
+        r -= weights[i];
+        if (r <= 0) {
+          chosen = candidates[i];
+          break;
         }
       }
 
-      // 若極端情況詞庫有大量同義/同音，至少避開同 word
-      for (let i = 0; i < game.pool.length; i++) {
-        const cand = game.pool[i];
-        if (!usedWords.has(cand.word)) {
-          game.pool.splice(i, 1);
-          return cand;
-        }
-      }
+      const chosenKey = getItemKey(chosen);
+      const maxRecent = Math.min(8, Math.max(2, Math.floor(pool.length / 3)));
+      game.recentKeys.push(chosenKey);
+      if (game.recentKeys.length > maxRecent) game.recentKeys.shift();
 
-      if (!game.pool.length) game.pool = shuffle(vocab);
-      return game.pool.shift();
+      return chosen;
     }
 
     function applyPairToSlot(btn, side, row, pairId, item, animateIn) {
@@ -1411,11 +1831,10 @@
 
       const initialPairs = [];
       for (let i = 0; i < 5; i++) {
-        const item = drawDistinctPair();
+        const item = pickWeightedBatchItem();
         const pairId = game.nextPairId++;
         game.spawnedTotal++;
         initialPairs.push({ pairId, item });
-        // 先暫存避免抽到重複
         game.slots.L[i] = { status: "active", pairId, item };
         game.slots.R[i] = { status: "active", pairId, item };
       }
@@ -1455,14 +1874,11 @@
       const emptyL = getEmptyRows("L");
       const emptyR = getEmptyRows("R");
       const emptyCount = Math.min(emptyL.length, emptyR.length);
-
-      // 核心規則：累積至少 2 組空位才補題（就算只剩 1 組待發也等 2 組空位再隨機補入）
       if (emptyCount < 2) return;
 
       const targetDelay = getRefillDelay(emptyCount);
       const now = performance.now();
 
-      // 若已有排程中的補題計時器，且比新延遲更早到期，則維持原排程；否則加速補題
       if (game.refillTimer) {
         const remainOld = game.refillDueAt - now;
         if (remainOld <= targetDelay) return;
@@ -1488,15 +1904,12 @@
       const emptyCount = Math.min(emptyL.length, emptyR.length);
       if (emptyCount < 2) return;
 
-      // 一次最多補 2 組（最後只剩 1 組待發時補 1 組）
       const k = Math.min(2, emptyCount, remainingToSpawn);
-
-      // 左右獨立隨機洗牌：補 2 組時自然有 50% 機率直排 / 50% 機率左右交換
       const chosenL = shuffle(emptyL).slice(0, k);
       const chosenR = shuffle(emptyR).slice(0, k);
 
       for (let i = 0; i < k; i++) {
-        const item = drawDistinctPair();
+        const item = pickWeightedBatchItem();
         const pairId = game.nextPairId++;
         game.spawnedTotal++;
 
@@ -1506,34 +1919,26 @@
         applyPairToSlot(game.tileEls.R[rR], "R", rR, pairId, item, true);
       }
 
-      // 若玩家手速極快導致補完後仍有 2 組以上空位，繼續排程下一批
       scheduleRefill();
     }
 
     function startPrimaryAction() {
-      if (config.mode === "time") {
-        startTimeLevel(selectedStageLevel);
-      } else {
-        startCountGame();
-      }
+      if (config.mode === "time") startTimeLevel(selectedStageLevel);
+      else startCountGame();
     }
 
-    function startTimeLevel(level) {
-      if (vocab.length < 5) { alert("字庫至少需要 5 個單字才能開始！"); return; }
-      clearGameTimers();
-      getAudioCtx();
-      sfxTap();
-
-      const stage = getStage(level);
-      selectedStageLevel = stage.level;
+    function initGameObj(mode, level, target, timeLimit) {
+      const batchRef = ensureCurrentBatch();
+      const batchItems = getActiveBatchItems();
       const now = performance.now();
-
-      game = {
-        mode: "time",
-        level: stage.level,
-        target: stage.count,
-        timeLimit: stage.time,
-        pool: shuffle(vocab),
+      return {
+        mode,
+        level,
+        target,
+        timeLimit,
+        batchRef,
+        batchItems,
+        recentKeys: [],
         nextPairId: 1,
         spawnedTotal: 0,
         matchedTotal: 0,
@@ -1549,9 +1954,22 @@
         refillTimer: null,
         refillDueAt: 0,
         startTime: now,
+        lastMatchTime: now,
         lastPulseTime: now,
         ended: false
       };
+    }
+
+    function startTimeLevel(level) {
+      const batchItems = getActiveBatchItems();
+      if (batchItems.length < 5) { alert("字庫至少需要 5 個單字才能開始！"); return; }
+      clearGameTimers();
+      getAudioCtx();
+      sfxTap();
+
+      const stage = getStage(level);
+      selectedStageLevel = stage.level;
+      game = initGameObj("time", stage.level, stage.count, stage.time);
 
       const badge = stage.badge ? ` ${stage.badge}` : "";
       $("playTitle").textContent = `限時挑戰 ${stage.label}${badge}`;
@@ -1564,36 +1982,13 @@
     }
 
     function startCountGame() {
-      if (vocab.length < 5) { alert("字庫至少需要 5 個單字才能開始！"); return; }
+      const batchItems = getActiveBatchItems();
+      if (batchItems.length < 5) { alert("字庫至少需要 5 個單字才能開始！"); return; }
       clearGameTimers();
       getAudioCtx();
       sfxTap();
 
-      const now = performance.now();
-      game = {
-        mode: "count",
-        level: null,
-        target: config.countTarget,
-        timeLimit: null,
-        pool: shuffle(vocab),
-        nextPairId: 1,
-        spawnedTotal: 0,
-        matchedTotal: 0,
-        attempts: 0,
-        correctAttempts: 0,
-        streak: 0,
-        maxStreak: 0,
-        mistakes: new Map(),
-        selectedLeft: null,
-        selectedRight: null,
-        tileEls: { L: [], R: [] },
-        slots: { L: [], R: [] },
-        refillTimer: null,
-        refillDueAt: 0,
-        startTime: now,
-        lastPulseTime: now,
-        ended: false
-      };
+      game = initGameObj("count", null, config.countTarget, null);
 
       $("playTitle").textContent = `放題競速 ${game.target} 題`;
       showScreen("screenPlay");
@@ -1662,6 +2057,10 @@
       if (isMatch) {
         const rL = Number(btnL.dataset.row);
         const rR = Number(btnR.dataset.row);
+        const item = btnL._pairItem;
+        const now = performance.now();
+        const matchIntervalMs = now - game.lastMatchTime;
+        game.lastMatchTime = now;
 
         game.correctAttempts++;
         game.matchedTotal++;
@@ -1669,7 +2068,25 @@
         if (game.streak > game.maxStreak) game.maxStreak = game.streak;
         sfxMatch(game.streak);
 
-        // 原位消去（立即釋放槽位狀態，不鎖定其他卡片點擊）
+        if (item) {
+          const st = getItemStat(game.batchRef, getItemKey(item));
+          st.seen++;
+          const basePaceMs = game.mode === "time"
+            ? (game.timeLimit / game.target) * 1000
+            : 1800;
+          const grace = game.matchedTotal === 1 ? 1000 : 0;
+          const slowThresholdMs = Math.max(2500, basePaceMs * 1.45) + grace;
+
+          if (matchIntervalMs > slowThresholdMs) {
+            st.slowCount++;
+            st.weakScore = Math.min(12, st.weakScore + 1);
+            st.fastStreak = 0;
+          } else {
+            st.fastStreak++;
+            if (st.weakScore > 0) st.weakScore = Math.max(0, st.weakScore - 1);
+          }
+        }
+
         game.slots.L[rL] = { status: "empty", pairId: null, item: null };
         game.slots.R[rR] = { status: "empty", pairId: null, item: null };
         btnL.classList.remove("refill-in", "wrong");
@@ -1684,7 +2101,6 @@
           return;
         }
 
-        // 累積 2 組空位後依規則防作弊補位
         scheduleRefill();
       } else {
         game.streak = 0;
@@ -1692,8 +2108,22 @@
 
         const lItem = btnL._pairItem;
         const rItem = btnR._pairItem;
-        if (lItem) game.mistakes.set(lItem.word, lItem);
-        if (rItem) game.mistakes.set(rItem.word, rItem);
+        if (lItem) {
+          const lk = getItemKey(lItem);
+          game.mistakes.set(lk, lItem);
+          const st = getItemStat(game.batchRef, lk);
+          st.errors++;
+          st.weakScore = Math.min(12, st.weakScore + 3);
+          st.fastStreak = 0;
+        }
+        if (rItem) {
+          const rk = getItemKey(rItem);
+          game.mistakes.set(rk, rItem);
+          const st = getItemStat(game.batchRef, rk);
+          st.errors++;
+          st.weakScore = Math.min(12, st.weakScore + 3);
+          st.fastStreak = 0;
+        }
         updateHud();
 
         btnL.classList.remove("wrong", "refill-in");
@@ -1768,6 +2198,13 @@
       $("resRankTitle").textContent = ctx.rankTitle;
       renderRankList($("resRankList"), ctx.mode, ctx.rankKey);
 
+      if (ctx.showGradBanner && ctx.summary) {
+        renderGraduationBanner($("resGradBanner"), ctx.summary, false);
+      } else {
+        $("resGradBanner").classList.add("hidden");
+        $("resGradBanner").innerHTML = "";
+      }
+
       const btnPrimary = $("btnNextOrRetry");
       const btnSec = $("btnResSecondary");
       btnPrimary.textContent = ctx.primaryText;
@@ -1784,7 +2221,7 @@
       $("resMistakesBox").classList.toggle("hidden", ctx.mistakes.length === 0);
       $("resMistakesList").innerHTML = ctx.mistakes.map(m => `
         <div class="mistake-item">
-          <span>${escapeHtml(m.reading || m.word)}${m.reading && m.reading !== m.word ? `（${escapeHtml(m.word)}）` : ""}</span>
+          <span>${formatMistakeJapanese(m)}</span>
           <span style="color:var(--text-sub);">${escapeHtml(m.meaning)}</span>
         </div>
       `).join("");
@@ -1794,6 +2231,8 @@
       if (!game || game.ended) return;
       game.ended = true;
       clearGameTimers();
+
+      saveBatchMap();
 
       if (aborted) {
         renderHome();
@@ -1845,6 +2284,22 @@
 
         if (cleared) {
           recordStageCleared(game.level);
+
+          let summary = getBatchSummary();
+          let newlyGraduated = false;
+          if (game.level >= GRAD_MIN_LEVEL && accuracy >= GRAD_MIN_ACC && summary.seenCount >= summary.requiredSeen) {
+            if (config.displayMode === "reading") {
+              if (!summary.batch.graduation.readingCleared) newlyGraduated = true;
+              summary.batch.graduation.readingCleared = true;
+            } else {
+              if (!summary.batch.graduation.kanjiCleared) newlyGraduated = true;
+              summary.batch.graduation.readingCleared = true;
+              summary.batch.graduation.kanjiCleared = true;
+            }
+            saveBatchMap();
+            summary = getBatchSummary();
+          }
+
           const isFinal = game.level >= TIME_STAGES.length;
           const nextLv = Math.min(TIME_STAGES.length, game.level + 1);
           const stage = getStage(game.level);
@@ -1855,6 +2310,8 @@
             mode: "time",
             rankKey: game.level,
             isPB,
+            showGradBanner: newlyGraduated || (game.level >= GRAD_MIN_LEVEL && (summary.fullyGraduated || summary.readingCleared)),
+            summary,
             subTitle: isFinal
               ? `🎉 恭喜全破王者關 ${stage.label}${badge}！`
               : `${stage.label}${badge} 通關！（剩餘 ${(remainMs / 1000).toFixed(1)} 秒）`,
@@ -1869,7 +2326,6 @@
           };
           showResultScreen(lastResultContext);
         } else {
-          // 時間到：先顯示插圖鼓勵畫面
           const pct = Math.round((game.matchedTotal / game.target) * 100);
           const curLevel = game.level;
           const canGoNext = getMaxClearedLevel() >= curLevel && curLevel < TIME_STAGES.length;
@@ -1889,6 +2345,8 @@
             mode: "time",
             rankKey: curLevel,
             isPB: false,
+            showGradBanner: false,
+            summary: null,
             subTitle: `Lv.${curLevel} 超時未完成（限時 ${game.timeLimit} 秒）`,
             mainNum: `${game.matchedTotal} / ${game.target} 題`,
             details: `完成度 ${pct}% ・ 準確率 ${accuracy}% ・ 最高連擊 ${game.maxStreak}`,
@@ -1938,6 +2396,8 @@
           mode: "count",
           rankKey: game.target,
           isPB,
+          showGradBanner: false,
+          summary: null,
           subTitle: `放題競速完成 ${game.target} 題用時`,
           mainNum: formatTimeMs(elapsedMs),
           details: `準確率 ${accuracy}% ・ 最高連擊 ${game.maxStreak}`,
@@ -1957,13 +2417,7 @@
       if (!text) return null;
       if (text.startsWith("[")) {
         const parsed = JSON.parse(text);
-        const list = parsed
-          .map(x => ({
-            word: String(x.word || "").trim(),
-            reading: String(x.reading || "").trim(),
-            meaning: String(x.meaning || "").trim()
-          }))
-          .filter(x => x.word && x.meaning);
+        const list = parsed.map(normalizeVocabItem).filter(x => x.word && x.meaning);
         return list.length >= 5 ? list : null;
       }
       const list = [];
@@ -1975,11 +2429,11 @@
           const word = parts[0].trim();
           const reading = parts[1].trim();
           const meaning = parts.slice(2).join("，").trim();
-          if (word && meaning) list.push({ word, reading, meaning });
+          if (word && meaning) list.push({ key: word, word, reading, meaning });
         } else if (parts.length === 2) {
           const word = parts[0].trim();
           const meaning = parts[1].trim();
-          if (word && meaning) list.push({ word, reading: "", meaning });
+          if (word && meaning) list.push({ key: word, word, reading: "", meaning });
         }
       }
       return list.length >= 5 ? list : null;
@@ -1988,6 +2442,17 @@
     // ==========================================
     // 事件綁定
     // ==========================================
+    document.querySelectorAll("#batchScopeGroup .seg-btn").forEach(btn => {
+      btn.onclick = () => {
+        sfxTap();
+        config.batchScope = btn.dataset.scope;
+        saveConfig();
+        ensureCurrentBatch();
+        selectedStageLevel = getDefaultNextLevel();
+        renderHome();
+      };
+    });
+
     document.querySelectorAll("#modeGroup .seg-btn").forEach(btn => {
       btn.onclick = () => {
         sfxTap();
@@ -2032,6 +2497,8 @@
     $("btnBackHome").onclick = () => { sfxTap(); renderHome(); };
     $("btnQuit").onclick = () => finishGame(true);
     $("btnSyncNow").onclick = () => { sfxTap(); syncRemoteVocab(false); };
+    $("btnRedrawBatch").onclick = () => { sfxTap(); redrawBatchWithConfirm(); };
+    $("btnRedrawBatchSetting").onclick = () => { sfxTap(); redrawBatchWithConfirm(); };
     $("btnResetStageProgress").onclick = () => { sfxTap(); resetCurrentBankProgress(); };
     $("btnClearStageProgressSetting").onclick = () => { sfxTap(); resetCurrentBankProgress(); };
 
